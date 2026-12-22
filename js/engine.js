@@ -93,7 +93,7 @@
     if (b.type === 'two') h += b.items.map(x => `<div class="qitem ql" data-q="${x.n}"><div class="st">${qn(x.n)}${qn(x.n + 1)} ${x.stem}</div>${x.o.map((o, i) => opt(x.n, L8[i], L8[i], o, 'checkbox')).join('')}</div>`).join('');
     if (b.type === 'tf') {
       const opts = b.kind === 'YNNG' ? ['YES', 'NO', 'NOT GIVEN'] : ['TRUE', 'FALSE', 'NOT GIVEN'];
-      const ex = b.kind === 'YNNG' ? ['if the statement agrees with the claims of the writer', 'if the statement contradicts the claims of the writer', 'if it is impossible to say what the writer thinks about this']
+      const cv = /views/i.test(b.instr || '') ? 'views' : 'claims', ex = b.kind === 'YNNG' ? [`if the statement agrees with the ${cv} of the writer`, `if the statement contradicts the ${cv} of the writer`, 'if it is impossible to say what the writer thinks about this']
         : ['if the statement agrees with the information', 'if the statement contradicts the information', 'if there is no information on this'];
       h += `<div class="tfk">${opts.map((o, i) => `<b>${o}</b><span>${ex[i]}</span>`).join('')}</div>`;
       h += b.items.map(([n, t]) => `<div class="qitem ql" data-q="${n}"><div class="st">${qn(n)} ${t}</div>${opts.map((o, i) => opt(n, L8[i], o, o, 'radio')).join('')}</div>`).join('');
