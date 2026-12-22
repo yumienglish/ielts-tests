@@ -5,30 +5,46 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>IELTS Mock Test</title>
 <meta name="robots" content="noindex,nofollow">
-<link rel="stylesheet" href="css/app.css?v=1">
+<link rel="stylesheet" href="css/test.css?v=2">
 <script src="zalo-guard.js?v=1"></script>
 <script src="/yumi-auth.js?v=1"></script>
 </head>
-<body class="test">
-<header class="hd">
-  <a class="back" href="./">‹ Tests</a>
-  <div class="ttl"><b id="tTitle">IELTS Mock Test</b><span id="tSub"></span></div>
-  <div class="timer" id="timer" title="Time">0:00</div>
-  <button class="btn" id="submit" type="button">Submit</button>
+<body>
+<header class="eh">
+  <a class="logo" href="./" title="All tests"><i>📝</i>Yumi</a>
+  <h1 id="tTitle">IELTS Mock Test</h1>
+  <a class="all" href="./">All tests</a>
 </header>
-<div class="stbar" id="stbar" hidden></div>
-<div class="player" id="player" hidden>
-  <button class="pp" id="pp" type="button" aria-label="Play">▶</button>
-  <button class="bk" id="bk" type="button" title="Back 5 seconds">−5s</button>
-  <span class="pn" id="pn"></span>
-  <input class="pr" id="pr" type="range" min="0" max="1000" value="0" aria-label="Audio position">
-  <span class="tm" id="tm">0:00 / 0:00</span>
-  <input class="vol" id="vol" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume">
+<div class="ebar">
+  <button class="fb" id="focusBtn" type="button" title="Focus mode (full screen)">⛶ Focus</button>
+  <div class="mid"><div class="bandl" id="bandl" hidden></div><div class="clock" id="timer">🕓 00:00:00</div><span class="sendst" id="sendst"></span></div>
+  <div class="menu"><button id="menuBtn" type="button" aria-label="Menu">☰</button>
+    <div class="dd" id="dd" hidden>
+      <a href="./">📋 All IELTS tests</a>
+      <div class="row">Text size <button type="button" data-fs="-1">A−</button><button type="button" data-fs="1">A+</button></div>
+      <a href="#" id="ddRetake" hidden>↺ Retake this test</a>
+    </div>
+  </div>
+</div>
+<div class="partbar" id="partbar">
+  <div><b id="pbName">Part 1:</b> <span id="pbTxt"></span></div>
+  <div class="player" id="player" hidden>
+    <button class="pp" id="pp" type="button" aria-label="Play">▶</button>
+    <span class="tm" id="tm">0:00 / 0:00</span>
+    <input class="pr" id="pr" type="range" min="0" max="1000" value="0" aria-label="Audio position">
+    <button class="bk" id="bk" type="button" title="Back 5 seconds">−5s</button>
+    <span class="vi">🔊</span><input class="vol" id="vol" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume">
+  </div>
+  <span class="hint" id="hint" hidden></span>
 </div>
 <div class="mtabs" id="mtabs" hidden></div>
-<main class="main" id="main"></main>
+<div class="area">
+  <main class="main" id="main"></main>
+  <div class="fl fl-l"><button type="button" id="prevP" aria-label="Previous part">←</button><button type="button" id="nextP" aria-label="Next part">→</button></div>
+  <div class="fl fl-r"><button type="button" class="blue" id="reviewBtn" title="Review answers">☰</button><button type="button" class="green" id="submit">Submit ➤</button></div>
+</div>
 <footer class="nav" id="nav"></footer>
-<script src="js/common.js?v=1"></script>
-<script src="js/engine.js?v=1"></script>
+<script src="js/common.js?v=2"></script>
+<script src="js/engine.js?v=2"></script>
 </body>
 </html>

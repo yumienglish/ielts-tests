@@ -40,5 +40,5 @@ window.MT = (function () {
   const modeName = (s, m) => m === 'full' ? 'Full test' : (s === 'L' ? 'Part ' : 'Passage ') + m.slice(1);
   const skillName = s => s === 'L' ? 'Listening' : 'Reading';
   const YA = () => (window.YumiAuth && YumiAuth.ready() ? YumiAuth : null);
-  return { SCRIPT_URL, YA_OPTS, key, HIST, get, set, del, esc, fmt, band, bandTxt, deobf, norm, gapOk, modeName, skillName, YA, V: '1' };
+  return { SCRIPT_URL, YA_OPTS, key, HIST, get, set, del, esc, fmt, band, bandTxt, deobf, norm, gapOk, modeName, skillName, YA, V: '2' };
 })();
