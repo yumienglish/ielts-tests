@@ -76,7 +76,7 @@
   const qn = (n, lab) => `<span class="qn" data-qn="${n}">${lab || n}</span>`;
   const gap = n => `<span class="gw" data-q="${n}">${qn(n)}<input class="gin" data-q="${n}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Question ${n}"></span>`;
   function cardsOf(b) {
-    const letters = (b.letters || L8.slice(0, (b.box || []).length)).split('');
+    const letters = Array.isArray(b.letters) ? b.letters : (b.letters || L8.slice(0, (b.box || []).length)).split(''); // array = headings i, ii, iii…
     return letters.map((l, i) => [l, b.box ? `<b>${l}.</b> ${b.box[i]}` : `<b>${l}</b>`]);
   }
   const strip = h => String(h).replace(/<[^>]+>/g, '');
@@ -175,7 +175,7 @@
     const ok = {};
     PARTS.forEach((p, k) => { const keys = secPart(k).keys;
       p.qs.forEach(n => { const i = INFO[n];
-        if (i.kind === 'two') { const K = String(keys[i.base]).split(/[,/ ]+/).filter(Boolean), a = A[i.base] || [], m = a.filter(x => K.includes(x)).length; ok[n] = n === i.base ? m >= 1 : m >= 2; }
+        if (i.kind === 'two') { const K = String(keys[i.base]).split(/[,/ ]+/).filter(Boolean), a = Array.isArray(A[i.base]) ? A[i.base] : String(A[i.base] || '').split(/[,/ ]+/).filter(Boolean), m = a.filter(x => K.includes(x)).length; ok[n] = n === i.base ? m >= 1 : m >= 2; }
         else if (i.kind === 'gap') ok[n] = MT.gapOk(A[n], keys[n]);
         else ok[n] = !!A[n] && A[n] === keys[n];
       }); });
