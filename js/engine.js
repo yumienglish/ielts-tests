@@ -11,7 +11,6 @@
   const MODE = /^p[1-4]$/.test(P.get('m') || '') ? P.get('m') : 'full';
   const KEY = MT.key(ID, SK, MODE), L8 = 'ABCDEFGHIJKLMNOP';
   const LIMIT = SK === 'R' ? (MODE === 'full' ? 3600 : 1200) : 0;
-  const MIN_SEC = MODE === 'full' ? 180 : 90, MAX_EMPTY = 0.25;
   const mobile = () => window.matchMedia('(max-width:820px)').matches;
   let D, SEC = null, PARTS, QS, INFO = {}, LAB = {}, S, cur = 0, curQ = null, pick = null, TRAPS = new Set();
 
@@ -330,7 +329,7 @@
     const late = S.phase === 'work' && LIMIT && S.el > LIMIT; t.classList.toggle('late', !!late);
     if (S.phase === 'work' && LIMIT) {
       if (S.el === LIMIT - 300) toast('⏰ 5 minutes left');
-      if (late && !S.toUp) { S.toUp = true; save(); toast(`⏰ ${LIMIT / 60} minutes are up! Check your answers and submit.`, 6000); }
+      if (late && !S.toUp) { S.toUp = true; save(); timeUp(); }
     }
     if (S.phase === 'retry') { const sb = $('#submit'); if (sb.disabled !== !fixedCount()) renderChrome(); }
   }
@@ -340,13 +339,16 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) goAway(); else away = false; });
   window.addEventListener('blur', goAway); window.addEventListener('focus', () => { away = false; });
 
+  async function timeUp() { // time is over: the test is NOT submitted, the student chooses
+    if (await modal(`⏰ Hết giờ (${LIMIT / 60} phút)!<small>Em muốn nộp luôn hay làm tiếp? Đồng hồ vẫn chạy — thời gian làm thêm sẽ ghi trong bài nộp.</small>`, 'Nộp luôn', 'Làm tiếp') && S.phase === 'work') onSubmit(true);
+  }
+  const timeLine = el => hms(el) + (LIMIT ? ` (giới hạn ${LIMIT / 60} phút${el > LIMIT ? ` → QUÁ GIỜ ${Math.ceil((el - LIMIT) / 60)} phút` : ' – trong giờ'})` : '');
+
   /* ============ SUBMIT */
-  async function onSubmit() {
+  async function onSubmit(sure) {
     if (S.phase === 'work') {
       const empty = QS.filter(n => !answered(n)).length;
-      if (S.el < MIN_SEC) { await modal(`Em mới làm được <b>${Math.max(1, Math.round(S.el / 60))} phút</b>. Làm kỹ thêm rồi hãy nộp nhé!`, null, 'Làm tiếp'); return; }
-      if (empty > QS.length * MAX_EMPTY) { await modal(`Còn <b>${empty} câu</b> trống. Hãy làm thêm (đoán cũng được) rồi mới nộp nhé!`, null, 'Làm tiếp'); return; }
-      if (!await modal(`Nộp bài lần 1?${empty ? `<small>Còn ${empty} câu chưa làm.</small>` : ''}<small>Sau khi nộp, em sẽ thấy câu đúng / sai (chưa có đáp án) và được sửa câu sai 1 lần.</small>`, 'Nộp', 'Làm tiếp')) return;
+      if (!sure && !await modal(`Em chắc chắn muốn nộp bài chưa?${empty ? `<small>Còn ${empty} câu chưa làm.</small>` : ''}<small>Sau khi nộp, em sẽ thấy câu đúng / sai (chưa có đáp án) và được sửa câu sai 1 lần.</small>`, 'Nộp', 'Làm tiếp')) return;
       if (au) au.pause();
       S.r1 = Object.assign(grade(S.ans), { el: S.el, leaves: S.leaves, startedAt: S.startedAt });
       S.phase = S.r1.score === S.r1.total ? 'done' : 'r1';
@@ -405,7 +407,7 @@
     const its = items(S.r1);
     return Object.assign(base(), { attempt: 1, canRetry: S.r1.score < S.r1.total, startedAt: iso(S.r1.startedAt || S.startedAt), submittedAt: iso(S.r1.at), timeTakenSec: S.r1.el,
       leaves: S.r1.leaves, score: S.r1.score, total: S.r1.total, sections: sections(its), items: its,
-      extras: S.r1.band != null ? [{ label: 'Band (lần 1)', text: `${MT.skillName(SK)} ${S.r1.score}/40 ≈ band ${MT.bandTxt(S.r1.band)}` }] : [] });
+      extras: [{ label: '⏱ Thời gian làm', text: timeLine(S.r1.el) }].concat(S.r1.band != null ? [{ label: 'Band (lần 1)', text: `${MT.skillName(SK)} ${S.r1.score}/40 ≈ band ${MT.bandTxt(S.r1.band)}` }] : []) });
   }
   function payload2() {
     const its = items(S.r2), first = items(S.r1);
