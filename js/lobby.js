@@ -29,7 +29,7 @@
     const pc = parts.map(p => { const q = status(t.id, s, 'p' + p.n); return `<a class="pc ${q.k}" href="test.html?t=${t.id}&s=${s}&m=p${p.n}" title="${pl} ${p.n} · Questions ${p.range}">${q.k === 'done' ? '✓ ' : ''}${pl} ${p.n}</a>`; }).join('');
     return `<article class="tc b${t.book}">
       <a class="cov" href="test.html?t=${t.id}&s=${s}&m=full"><span class="bk">Cambridge IELTS ${t.book}</span><b>Test ${t.test}</b><span class="sk">${s === 'L' ? '🎧 Listening' : '📖 Reading'}</span></a>
-      <div class="tb2"><div class="row"><span class="badge ${st.k}">${st.badge}</span><span class="meta">${META[s]}</span></div>
+      <div class="tb2"><div class="row"><span class="badge ${st.k}">${st.badge}</span></div>
       <div class="pcs"><span class="pcl">Practise:</span>${pc}</div>
       <a class="go ${st.k}" href="test.html?t=${t.id}&s=${s}&m=full">${st.btn} <span>→</span></a></div></article>`;
   }
