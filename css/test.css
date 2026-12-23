@@ -286,3 +286,5 @@ table.rt tr.ok td{background:#dcf7e6}table.rt tr.no td{background:#ffe0dd}
 .para .pl:empty{background:none}
 @media (max-width:820px){.ans{white-space:normal;display:inline-block;max-width:100%}}
 @media (max-width:820px){.gw{white-space:normal;display:inline-flex;flex-wrap:wrap;align-items:center;max-width:100%;gap:0 .25rem}.gw .ans{margin-left:0}}
+/* tables: narrower gaps inside cells, wide tables scroll instead of being cut */
+.paper{overflow-x:auto}.paper td .gin{width:6.5rem;max-width:100%}.paper td .gw{white-space:normal}
