@@ -13,19 +13,46 @@
     else if (st && (st.startedAt || st.started)) { cls = 'st-work'; sub = 'Continue'; }
     return `<a class="chip${main ? ' pri' : ''} ${cls}" href="${href}">${label}${sub ? ` <small>${sub}</small>` : ''}</a>`;
   }
+  // ── tests grid (Engnovate-like cards)
+  let skill = localStorage.getItem('ielts-mt-skill') === 'R' ? 'R' : 'L', book = localStorage.getItem('ielts-mt-book') || 'all';
+  const META = { L: '4 parts · 40 questions · ~30 min', R: '3 passages · 40 questions · 60 min' };
+  function status(id, s, m) {
+    const st = state(id, s, m);
+    if (st && st.phase === 'done') { const R = st.r2 || st.r1; return { k: 'done', badge: R.band != null ? `✓ Band ${MT.bandTxt(R.band)}` : `✓ ${R.score}/${R.total}`, btn: 'Review' }; }
+    if (st && (st.phase === 'r1' || st.phase === 'retry')) return { k: 'fix', badge: `🔁 Fix ${st.r1.total - st.r1.score} wrong`, btn: 'Fix answers' };
+    if (st && (st.startedAt || st.started)) return { k: 'work', badge: 'In progress', btn: 'Continue' };
+    return { k: 'new', badge: 'New', btn: 'Start test' };
+  }
+  function card(t, s) {
+    const parts = t[s], st = status(t.id, s, 'full');
+    const pl = s === 'L' ? 'Part' : 'Passage';
+    const pc = parts.map(p => { const q = status(t.id, s, 'p' + p.n); return `<a class="pc ${q.k}" href="test.html?t=${t.id}&s=${s}&m=p${p.n}" title="${pl} ${p.n} · Questions ${p.range}">${q.k === 'done' ? '✓ ' : ''}${pl} ${p.n}</a>`; }).join('');
+    return `<article class="tc b${t.book}">
+      <a class="cov" href="test.html?t=${t.id}&s=${s}&m=full"><span class="bk">Cambridge IELTS ${t.book}</span><b>Test ${t.test}</b><span class="sk">${s === 'L' ? '🎧 Listening' : '📖 Reading'}</span></a>
+      <div class="tb2"><div class="row"><span class="badge ${st.k}">${st.badge}</span><span class="meta">${META[s]}</span></div>
+      <div class="pcs"><span class="pcl">Practise:</span>${pc}</div>
+      <a class="go ${st.k}" href="test.html?t=${t.id}&s=${s}&m=full">${st.btn} <span>→</span></a></div></article>`;
+  }
   function testsView() {
-    const books = {};
-    (window.CATALOG || []).forEach(t => { (books[t.book] = books[t.book] || []).push(t); });
-    const ids = Object.keys(books).sort((a, b) => b - a);
-    if (!ids.length) return '<p class="empty">No tests yet.</p>';
-    return ids.map(b => `<div class="book"><h2>Cambridge IELTS ${b}</h2>` + books[b].map(t => `<div class="tcard"><h3>Test ${t.test}</h3>` +
-      ['L', 'R'].map(s => {
-        const parts = t[s];
-        if (!parts) return `<div class="srow"><span class="sk">${s === 'L' ? '🎧 Listening' : '📖 Reading'}</span><span class="soon">Coming soon</span></div>`;
-        return `<div class="srow"><span class="sk">${s === 'L' ? '🎧 Listening' : '📖 Reading'}</span>${chip(t.id, s, 'full', 'Full test', true)}` +
-          parts.map(p => chip(t.id, s, 'p' + p.n, (s === 'L' ? 'Part ' : 'Passage ') + p.n)).join('') + '</div>';
-      }).join('') + '</div>').join('') + '</div>').join('') +
-      '<p class="note">Full test = 40 questions with a band score. Part / Passage = practise one part. After you submit, fix your wrong answers once — then you will see the answers and explanations.</p>';
+    const cat = window.CATALOG || [];
+    if (!cat.length) return '<p class="empty">No tests yet.</p>';
+    const books = [...new Set(cat.map(t => t.book))].sort((a, b) => b - a);
+    if (book !== 'all' && !books.includes(+book)) book = 'all';
+    const list = cat.filter(t => t[skill] && (book === 'all' || t.book === +book)).sort((a, b) => b.book - a.book || a.test - b.test);
+    return `<div class="tool"><div class="seg" id="skill">${['L', 'R'].map(k => `<button type="button" data-k="${k}" class="${skill === k ? 'on' : ''}">${k === 'L' ? '🎧 Listening' : '📖 Reading'}</button>`).join('')}</div>
+      <div class="fil" id="books"><button type="button" data-b="all" class="${book === 'all' ? 'on' : ''}">All books</button>${books.map(b => `<button type="button" data-b="${b}" class="${String(book) === String(b) ? 'on' : ''}">Cam ${b}</button>`).join('')}</div></div>
+      <div class="grid">${list.map(t => card(t, skill)).join('') || '<p class="empty">No tests here yet.</p>'}</div>
+      <p class="note how">Full test = 40 questions with a band score · Part / Passage = practise one part · After you submit, fix your wrong answers once — then you see the answers and explanations.</p>`;
+  }
+  function hero() {
+    const H = MT.get(MT.HIST) || [], cat = window.CATALOG || [];
+    const best = s => { const b = H.filter(e => e.s === s && e.m === 'full' && e.b1 != null).map(e => Math.max(e.b1, e.b2 || 0)); return b.length ? MT.bandTxt(Math.max(...b)) : '–'; };
+    const done = new Set(H.filter(e => e.m === 'full').map(e => e.id + e.s)).size, total = cat.reduce((a, t) => a + (t.L ? 1 : 0) + (t.R ? 1 : 0), 0);
+    let cont = null;
+    cat.some(t => ['L', 'R'].some(s => { if (!t[s]) return false; const st = status(t.id, s, 'full'); if (st.k === 'work' || st.k === 'fix') { cont = { t, s, st }; return true; } return false; }));
+    $('#hero').innerHTML = `<div class="ht"><h2>Cambridge IELTS practice tests</h2><p>Real exam format · Listening &amp; Reading · fix your mistakes, then see why</p>
+      ${cont ? `<a class="cont" href="test.html?t=${cont.t.id}&s=${cont.s}&m=full">▶ ${cont.st.btn}: Cam ${cont.t.book} Test ${cont.t.test} ${cont.s === 'L' ? 'Listening' : 'Reading'}</a>` : ''}</div>
+      <div class="hs"><div><b>${done}<small>/${total}</small></b><span>full tests done</span></div><div><b>${best('L')}</b><span>best Listening</span></div><div><b>${best('R')}</b><span>best Reading</span></div></div>`;
   }
   const nameOf = id => { const t = (window.CATALOG || []).find(x => x.id === id); return t ? t.title : id; };
   function histView() {
@@ -55,6 +82,7 @@
   function render() {
     document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
     $('#view').innerHTML = tab === 'tests' ? testsView() : tab === 'hist' ? histView() : statsView();
+    hero();
   }
   function who() {
     const YA = MT.YA(), m = YA && YA.me(); if (!m) return;
@@ -62,6 +90,11 @@
     $('#out').onclick = () => YA.logout();
   }
   $('#tabs').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; render(); } };
+  $('#view').onclick = e => {
+    const k = e.target.closest('#skill button'), b = e.target.closest('#books button');
+    if (k) { skill = k.dataset.k; localStorage.setItem('ielts-mt-skill', skill); render(); }
+    if (b) { book = b.dataset.b; localStorage.setItem('ielts-mt-book', book); render(); }
+  };
   async function boot() {
     const YA = MT.YA();
     if (YA && !YA.me()) await YA.require(MT.YA_OPTS);
