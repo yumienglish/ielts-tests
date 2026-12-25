@@ -14,7 +14,7 @@
     return `<a class="chip${main ? ' pri' : ''} ${cls}" href="${href}">${label}${sub ? ` <small>${sub}</small>` : ''}</a>`;
   }
   // ── tests grid (Engnovate-like cards)
-  let skill = localStorage.getItem('ielts-mt-skill') === 'R' ? 'R' : 'L', book = localStorage.getItem('ielts-mt-book') || 'all';
+  let skill = ({ R: 'R', W: 'W' })[localStorage.getItem('ielts-mt-skill')] || 'L', book = localStorage.getItem('ielts-mt-book') || 'all';
   const META = { L: '4 parts · 40 questions · ~30 min', R: '3 passages · 40 questions · 60 min' };
   function status(id, s, m) {
     const st = state(id, s, m);
@@ -33,13 +33,25 @@
       <div class="pcs"><span class="pcl">Practise:</span>${pc}</div>
       <a class="go ${st.k}" href="test.html?t=${t.id}&s=${s}&m=full">${st.btn} <span>→</span></a></div></article>`;
   }
+  function wCard(w) {
+    const st = state(w.id, 'W', 'full'), done = st && st.phase === 'done', work = st && st.startedAt && !done;
+    const k = done ? 'done' : work ? 'work' : 'new', href = `writing.html?t=${w.id}`;
+    return `<article class="tc bW">
+      <a class="cov" href="${href}"><span class="bk">Real test · ${MT.esc(w.date)}</span><b>Writing</b><span class="sk">✍️ Task 1 + Task 2</span></a>
+      <div class="tb2"><div class="row"><span class="badge ${k}">${done ? '✓ Submitted' : work ? 'In progress' : 'New'}</span></div>
+      <div class="pcs"><span class="pcl">60 min · 150 + 250 words · your teacher marks it</span></div>
+      <a class="go ${k}" href="${href}">${done ? 'Review' : work ? 'Continue' : 'Start test'} <span>→</span></a></div></article>`;
+  }
+  const SEG = () => `<div class="seg" id="skill">${['L', 'R', 'W'].map(k => `<button type="button" data-k="${k}" class="${skill === k ? 'on' : ''}">${{ L: '🎧 Listening', R: '📖 Reading', W: '✍️ Writing' }[k]}</button>`).join('')}</div>`;
   function testsView() {
+    if (skill === 'W') return `<div class="tool">${SEG()}</div><div class="grid">${(window.WRITING || []).map(wCard).join('') || '<p class="empty">No writing tests yet.</p>'}</div>
+      <p class="note how">Writing = 60 minutes: Task 1 (150+ words) and Task 2 (250+ words). Submit once – your teacher marks it and sends you feedback.</p>`;
     const cat = window.CATALOG || [];
     if (!cat.length) return '<p class="empty">No tests yet.</p>';
     const books = [...new Set(cat.map(t => t.book))].sort((a, b) => b - a);
     if (book !== 'all' && !books.includes(+book)) book = 'all';
     const list = cat.filter(t => t[skill] && (book === 'all' || t.book === +book)).sort((a, b) => b.book - a.book || a.test - b.test);
-    return `<div class="tool"><div class="seg" id="skill">${['L', 'R'].map(k => `<button type="button" data-k="${k}" class="${skill === k ? 'on' : ''}">${k === 'L' ? '🎧 Listening' : '📖 Reading'}</button>`).join('')}</div>
+    return `<div class="tool">${SEG()}
       <div class="fil" id="books"><button type="button" data-b="all" class="${book === 'all' ? 'on' : ''}">All books</button>${books.map(b => `<button type="button" data-b="${b}" class="${String(book) === String(b) ? 'on' : ''}">Cam ${b}</button>`).join('')}</div></div>
       <div class="grid">${list.map(t => card(t, skill)).join('') || '<p class="empty">No tests here yet.</p>'}</div>
       <p class="note how">Full test = 40 questions with a band score · Part / Passage = practise one part · After you submit, fix your wrong answers once — then you see the answers and explanations.</p>`;

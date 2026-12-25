@@ -1,0 +1,38 @@
+/* IELTS Mock Tests – Writing page (on top of test.css theme) */
+body.wr{background:linear-gradient(160deg,#eef2ff,#f7f9ff 55%,#fff6ee)}
+.wtabs{display:flex;gap:.4rem;padding:0 .8rem .45rem;flex:none}
+.wtabs button{border:0;border-radius:999px;background:#fff;color:var(--accink);font-weight:800;padding:.35rem 1.1rem;box-shadow:0 1px 4px #5567d826}
+.wtabs button small{font-weight:600;color:var(--soft);margin-left:.35rem}
+.wtabs button small.ok{color:var(--ok)}
+.wtabs button.on{background:linear-gradient(135deg,#5567d8,#7b5cf0);color:#fff}
+.wtabs button.on small{color:#e6e9ff}
+.warea{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:.8rem;padding:0 .8rem .8rem}
+.wq,.ww{background:#fff;border-radius:16px;box-shadow:0 2px 10px rgba(60,70,140,.08);border:1px solid #e6ebfa;min-height:0}
+.wq{overflow:auto;padding:1rem 1.3rem;line-height:1.55}
+.wq h2{margin:0 0 .3rem;font-size:1.25rem;color:var(--accink)}
+.wq .tm{color:var(--soft);margin:.3rem 0}
+.wq .box{border:2px solid var(--ink);padding:.2rem 1rem;margin:.6rem 0}
+.wq .src{font-size:.8rem;color:var(--soft);margin-top:1.2rem;border-top:1px dashed var(--line2);padding-top:.5rem}
+.chart{margin:1rem 0 .4rem;text-align:center}
+.chart h3{margin:0 0 .6rem;font-size:1rem}
+.pies{display:flex;flex-wrap:wrap;justify-content:center;gap:.6rem 1.2rem}
+.pie{margin:0;width:200px;max-width:30%;min-width:150px}
+.pie svg{width:100%;height:auto;display:block}
+.pie text{font:700 13px Figtree,sans-serif;fill:#fff;paint-order:stroke;stroke:#0003;stroke-width:2px}
+.pie figcaption{font-weight:800;margin-top:.2rem}
+.leg{list-style:none;padding:0;margin:.8rem 0 0;display:flex;flex-wrap:wrap;justify-content:center;gap:.3rem 1rem;font-size:.9rem}
+.leg i{display:inline-block;width:.9rem;height:.9rem;border-radius:3px;margin-right:.35rem;vertical-align:-.1rem}
+.ww{display:flex;flex-direction:column;overflow:hidden}
+.ww textarea{flex:1;min-height:0;border:0;resize:none;padding:1rem 1.2rem;font:inherit;font-size:1rem;line-height:1.7;color:var(--ink);outline:none;background:transparent}
+.ww textarea[readonly]{background:#fafbff}
+.wfoot{display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:.5rem .8rem;border-top:1px solid var(--line)}
+.wfoot b.ok{color:var(--ok)}.wfoot small{color:var(--soft)}
+.wfoot .btn{border-radius:10px;background:linear-gradient(135deg,#20c997,#12a36d)}
+.wdone{padding:.6rem 1rem;background:var(--okbg);color:var(--ok);font-size:.95rem}
+.wtoast{position:fixed;left:50%;bottom:1.4rem;transform:translateX(-50%);background:#26314f;color:#fff;padding:.55rem 1rem;border-radius:10px;z-index:120;font-size:.9rem;box-shadow:0 6px 20px #0003}
+@media (max-width:820px){
+  body.wr{height:auto;overflow:auto}
+  .warea{grid-template-columns:1fr;flex:none}
+  .wq{max-height:none}
+  .ww textarea{min-height:55vh}
+}

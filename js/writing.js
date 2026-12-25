@@ -1,0 +1,168 @@
+// IELTS Mock Tests – Writing test page (Task 1 + Task 2, sent to the teacher for marking)
+(function () {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const P = new URLSearchParams(location.search);
+  const T = (window.WRITING || []).find(w => w.id === P.get('t')) || (window.WRITING || [])[0];
+  if (!T) { document.body.innerHTML = '<p style="padding:2rem">Test not found. <a href="./">All tests</a></p>'; return; }
+  const KEY = MT.key(T.id, 'W', 'full'), LIMIT = 3600, MIN = [150, 250];
+  let S = MT.get(KEY) || { t: ['', ''], el: 0, startedAt: null, phase: 'work', cur: 0, leaves: 0, at: null, sent: false, warned: false };
+
+  const save = () => MT.set(KEY, S);
+  const words = s => (String(s).trim().match(/\S+/g) || []).filter(w => /[A-Za-z0-9]/.test(w)).length;
+  const hms = el => { el = Math.max(0, Math.round(el)); return [Math.floor(el / 3600), Math.floor(el / 60) % 60, el % 60].map(x => String(x).padStart(2, '0')).join(':'); };
+  const esc = MT.esc;
+
+  /* ---------- prompt (Task 1 chart + Task 2 topic) */
+  function pie(sr, ch) {
+    const R = 92, C = 110, tot = sr.v.reduce((a, b) => a + b, 0);
+    let a0 = -Math.PI / 2, out = '';
+    sr.v.forEach((v, i) => {
+      const a1 = a0 + v / tot * 2 * Math.PI, big = a1 - a0 > Math.PI ? 1 : 0;
+      const p = a => [C + R * Math.cos(a), C + R * Math.sin(a)].map(n => n.toFixed(2)).join(' ');
+      out += `<path d="M${C} ${C} L${p(a0)} A${R} ${R} 0 ${big} 1 ${p(a1)} Z" fill="${ch.colors[i]}" stroke="#fff" stroke-width="2"/>`;
+      const m = (a0 + a1) / 2, r = v < 10 ? R * 0.72 : R * 0.6;
+      out += `<text x="${(C + r * Math.cos(m)).toFixed(1)}" y="${(C + r * Math.sin(m)).toFixed(1)}" text-anchor="middle" dominant-baseline="central">${v}%</text>`;
+      a0 = a1;
+    });
+    return `<figure class="pie"><svg viewBox="0 0 220 220" role="img" aria-label="${esc(sr.label)}">${out}</svg><figcaption>${esc(sr.label)}</figcaption></figure>`;
+  }
+  function chart(ch) {
+    if (ch.type !== 'pie') return '';
+    return `<div class="chart"><h3>${esc(ch.title)}</h3><div class="pies">${ch.series.map(s => pie(s, ch)).join('')}</div>
+      <ul class="leg">${ch.cats.map((c, i) => `<li><i style="background:${ch.colors[i]}"></i>${esc(c)}</li>`).join('')}</ul></div>`;
+  }
+  function promptHtml(i) {
+    if (i === 0) return `<h2>Writing Task 1</h2><p class="tm">You should spend about 20 minutes on this task.</p>
+      <div class="box"><p><b>${esc(T.t1.lead)}</b></p><p><b>Summarise the information by selecting and reporting the main features, and make comparisons where relevant.</b></p></div>
+      <p class="tm">Write at least 150 words.</p>${chart(T.t1.chart)}<p class="src">${esc(T.note)}</p>`;
+    return `<h2>Writing Task 2</h2><p class="tm">You should spend about 40 minutes on this task.</p><p>Write about the following topic:</p>
+      <div class="box"><p><b><i>${esc(T.t2.topic)}</i></b></p><p><b><i>${esc(T.t2.q)}</i></b></p></div>
+      <p>Give reasons for your answer and include any relevant examples from your own knowledge or experience.</p>
+      <p class="tm">Write at least 250 words.</p><p class="src">${esc(T.note)}</p>`;
+  }
+
+  /* ---------- tabs, editor, word count */
+  const ta = $('#wt');
+  function counts() {
+    [0, 1].forEach(i => { const n = words(S.t[i]); const el = $('#wc' + i); el.textContent = n + ' words'; el.className = n >= MIN[i] ? 'ok' : ''; });
+    const n = words(S.t[S.cur]);
+    $('#wcount').innerHTML = `Words: <b class="${n >= MIN[S.cur] ? 'ok' : ''}">${n}</b> <small>/ ${MIN[S.cur]}+</small>`;
+  }
+  function show(i) {
+    S.cur = i; save();
+    document.querySelectorAll('#wtabs button').forEach(b => b.classList.toggle('on', +b.dataset.t === i));
+    $('#wq').innerHTML = promptHtml(i); $('#wq').scrollTop = 0;
+    ta.value = S.t[i]; ta.placeholder = `Write your Task ${i + 1} answer here…`;
+    counts();
+  }
+  $('#wtabs').onclick = e => { const b = e.target.closest('button'); if (b) show(+b.dataset.t); };
+  let tSave;
+  ta.addEventListener('input', () => {
+    if (S.phase === 'done') return;
+    if (!S.startedAt) S.startedAt = Date.now();
+    S.t[S.cur] = ta.value; counts();
+    clearTimeout(tSave); tSave = setTimeout(save, 400);
+  });
+  ta.addEventListener('paste', e => { e.preventDefault(); toast('Please type your answer yourself – pasting is turned off.'); });
+
+  /* ---------- timer (relaxed: 60' only warns) */
+  function clock() {
+    const c = $('#timer'); c.textContent = '🕓 ' + hms(S.el) + (S.el > LIMIT ? ` (+${hms(S.el - LIMIT).slice(3)})` : '');
+    c.classList.toggle('late', S.el > LIMIT);
+  }
+  setInterval(() => {
+    if (S.phase !== 'work' || document.hidden || !S.startedAt) return;
+    S.el++; clock();
+    if (S.el % 10 === 0) save();
+    if (S.el >= LIMIT && !S.warned) {
+      S.warned = true; save();
+      modal('⏰ <b>Hết giờ</b> (60 phút).<small>Em có thể nộp luôn hoặc viết tiếp (đồng hồ vẫn chạy, màu đỏ).</small>',
+        [['Làm tiếp', 'ghost', null], ['Nộp luôn', 'green', doSubmit]]);
+    }
+  }, 1000);
+  let away = false;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { if (!away && S.phase === 'work' && S.startedAt) { away = true; S.leaves++; save(); } } else away = false;
+  });
+
+  /* ---------- modal / toast */
+  function modal(html, btns) {
+    const m = document.createElement('div'); m.className = 'modal';
+    m.innerHTML = `<div class="mbox"><div class="mmsg">${html}</div><div class="mbtns">${btns.map((b, i) => `<button type="button" class="btn ${b[1]}" data-i="${i}">${b[0]}</button>`).join('')}</div></div>`;
+    m.onclick = e => { const b = e.target.closest('button'); if (!b) return; m.remove(); const f = btns[+b.dataset.i][2]; if (f) f(); };
+    document.body.appendChild(m);
+  }
+  function toast(t) {
+    const d = document.createElement('div'); d.className = 'wtoast'; d.textContent = t; document.body.appendChild(d);
+    setTimeout(() => d.remove(), 2600);
+  }
+
+  /* ---------- submit + send to teacher (Code.gs "btvn", sections pending = cô chấm) */
+  $('#submit').onclick = () => {
+    if (S.phase === 'done') return;
+    const n = [0, 1].map(i => words(S.t[i]));
+    if (!n[0] && !n[1]) { toast('Write your answers first.'); return; }
+    const warn = [0, 1].filter(i => n[i] < MIN[i]).map(i => `Task ${i + 1}: ${n[i]} từ (cần ít nhất ${MIN[i]})`);
+    modal(`Em chắc chắn muốn nộp bài chưa?${warn.length ? `<small>⚠️ ${warn.join(' · ')}</small>` : ''}<small>Nộp xong sẽ không sửa được nữa.</small>`,
+      [['Chưa, viết tiếp', 'ghost', null], ['Nộp bài', 'green', doSubmit]]);
+  };
+  function doSubmit() {
+    S.t[S.cur] = ta.value; S.phase = 'done'; S.at = Date.now(); save(); render(); send();
+  }
+  function chunks(label, text) {
+    const t = text.trim() || '(bỏ trống)', out = [];
+    for (let i = 0; i < t.length; i += 2900) out.push(t.slice(i, i + 2900));
+    return out.map((c, i) => ({ label: label + (out.length > 1 ? ` (phần ${i + 1}/${out.length})` : ''), text: c }));
+  }
+  function payload() {
+    const m = (MT.YA() && MT.YA().me()) || {}, n = [0, 1].map(i => words(S.t[i]));
+    const tl = hms(S.el) + (S.el > LIMIT ? ` (giới hạn 60 phút → QUÁ GIỜ ${Math.ceil((S.el - LIMIT) / 60)} phút)` : ' (giới hạn 60 phút – trong giờ)');
+    const secs = ['Task 1', 'Task 2'];
+    return {
+      app: 'btvn', unit: 'IELTS Mock', title: `IELTS Mock – Writing ${T.date} – Task 1 + Task 2`, name: m.name || '', cls: m.cls || '', redo: 0,
+      attempt: 1, canRetry: false, startedAt: S.startedAt ? new Date(S.startedAt).toISOString() : null, submittedAt: new Date(S.at).toISOString(),
+      timeTakenSec: S.el, leaves: S.leaves, score: 0, total: 0,
+      sections: secs.map((id, i) => ({ id, title: `${id} · ${n[i]} words (cần ${MIN[i]}+)`, score: 0, total: 1, pending: true })),
+      items: secs.map((id, i) => ({ sec: id, n: id, q: i ? T.t2.topic + ' ' + T.t2.q : T.t1.lead, ans: `${n[i]} words – bài viết ở dưới`, correct: 'cô chấm', ok: null })),
+      extras: [{ label: '⏱ Thời gian làm', text: tl }].concat(chunks(`Task 1 (${n[0]} words)`, S.t[0]), chunks(`Task 2 (${n[1]} words)`, S.t[1])).slice(0, 10),
+    };
+  }
+  let sending = false, sendState = '';
+  async function post(p) {
+    const YA = MT.YA(), tk = YA && YA.token(); if (tk) p.token = tk;
+    const r = await fetch(MT.SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(p) });
+    const j = await r.json();
+    if (!j.ok && j.auth && YA) { await YA.authFailed(MT.YA_OPTS); return post(p); }
+    if (!j.ok) throw new Error(j.error || 'server error');
+  }
+  async function send() {
+    if (sending || S.phase !== 'done' || S.sent || P.has('nosend')) return;
+    sending = true; sendState = 'sending'; sendUi();
+    try { await post(payload()); S.sent = true; save(); sendState = 'ok'; } catch (e) { sendState = 'err'; }
+    sending = false; sendUi(); render();
+  }
+  function sendUi() {
+    const s = $('#sendst'); s.className = 'sendst' + (sendState === 'err' ? ' err' : '');
+    s.innerHTML = sendState === 'sending' ? 'Sending to your teacher…' : sendState === 'err' ? 'Not sent to your teacher <button type="button" id="resend">Send again</button>' : '';
+    const b = $('#resend'); if (b) b.onclick = send;
+  }
+
+  function render() {
+    const done = S.phase === 'done';
+    ta.readOnly = done; $('#submit').hidden = done; document.body.classList.toggle('done', done);
+    const d = $('#wdone'); d.hidden = !done;
+    if (done) d.innerHTML = S.sent || P.has('nosend')
+      ? '✅ <b>Submitted.</b> Your teacher will mark your writing and give you feedback.'
+      : '⏳ <b>Submitted</b> – sending to your teacher…';
+    clock(); counts();
+  }
+
+  async function boot() {
+    $('#tTitle').textContent = `IELTS Writing · ${T.title}`; document.title = `IELTS Writing – ${T.date}`;
+    const YA = MT.YA(); if (YA && !YA.me()) await YA.require(MT.YA_OPTS);
+    show(S.cur || 0); render();
+    if (S.phase === 'done' && !S.sent) send();
+  }
+  boot();
+})();

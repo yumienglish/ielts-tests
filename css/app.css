@@ -254,3 +254,6 @@ table.hist{box-shadow:0 2px 10px rgba(60,70,140,.07)}
 @media (max-width:720px){ .lhd{padding:.55rem .8rem;gap:.5rem} .lhd .tabs{order:3;width:100%;margin:0} .lhd .tabs button{flex:1} .pcl{display:none} }
 .tc.b16 .cov{--c1:#1f9d6b;--c2:#7ccb6a}
 .tc.b21 .cov{--c1:#e07b1f;--c2:#f2b742}
+
+/* Writing card (25/12) */
+.tc.bW .cov{--c1:#7b3fd1;--c2:#d0569b}
