@@ -252,3 +252,4 @@ table.hist{box-shadow:0 2px 10px rgba(60,70,140,.07)}
 .pcl{flex-basis:100%;margin:0 0 .05rem}
 .pc{font-size:.76rem;padding:.18rem .45rem}
 @media (max-width:720px){ .lhd{padding:.55rem .8rem;gap:.5rem} .lhd .tabs{order:3;width:100%;margin:0} .lhd .tabs button{flex:1} .pcl{display:none} }
+.tc.b16 .cov{--c1:#1f9d6b;--c2:#7ccb6a}
