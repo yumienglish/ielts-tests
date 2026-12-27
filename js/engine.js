@@ -195,7 +195,7 @@
     $$('#qs .dz').forEach(fillDz);
     $$('#qs .ql').forEach(q => { const n = +q.dataset.q; if (INFO[n]) q.classList.toggle('locked', S.phase === 'retry' && !editable(n)); });
     $$('#qs .gw').forEach(g => { const n = +g.dataset.q; g.classList.toggle('locked', S.phase === 'retry' && !editable(n)); });
-    markResults();
+    markResults(); showFlags();
   }
   function fillDz(dz) {
     const n = +dz.dataset.q, v = S.ans[n] || '';
@@ -208,6 +208,7 @@
   }
   function bindInputs() {
     const qs = $('#qs');
+    qs.addEventListener('click', e => { const q = e.target.closest('.qn.canfl'); if (!q || pick) return; e.stopPropagation(); e.preventDefault(); toggleFlag(+q.dataset.qn); }, true); // đang cầm 1 thẻ thì bấm vào ô số vẫn là thả thẻ
     qs.addEventListener('input', onInput); qs.addEventListener('change', onInput);
     qs.addEventListener('focusin', e => { const n = +((e.target.dataset || {}).q); if (n) { curQ = n; renderNavCur(); } });
     // drag & drop / click-click matching
@@ -240,12 +241,25 @@
     } else { setAns(n, el.value); if (el.type !== 'text' || e.type === 'change') watchCommit(n, el.value); }
   }
 
+  /* ============ CỜ 🚩 (cô 27/12): bấm vào ô số câu để gắn / gỡ, quay lại sau. Lần 2 bắt đầu lại từ không có cờ. */
+  const baseQ = n => INFO[n] && INFO[n].kind === 'two' ? INFO[n].base : n;
+  const flagged = n => !!(S.fl && S.fl[baseQ(n)]) && (S.phase === 'work' || S.phase === 'retry');
+  const flags = () => QS.filter(n => n === baseQ(n) && flagged(n));
+  function toggleFlag(n) {
+    if (!INFO[n] || !editable(n)) return; n = baseQ(n); S.fl = S.fl || {};
+    if (S.fl[n]) delete S.fl[n]; else S.fl[n] = 1;
+    curQ = n; save(); showFlags(); renderNav();
+  }
+  function showFlags() {
+    $$('#qs .qn[data-qn]').forEach(el => { const n = +el.dataset.qn, can = !!INFO[n] && editable(n); el.classList.toggle('flag', flagged(n)); el.classList.toggle('canfl', can); if (can) el.title = flagged(n) ? 'Remove the flag' : 'Flag this question 🚩'; else el.removeAttribute('title'); });
+  }
+
   /* ============ NAV (bottom) */
   function qStatus(n) { const R = result(); if (R) return R.ok[n] ? 'ok' : 'no'; return answered(n) ? 'ans' : ''; }
   function renderNav() {
     const nav = $('#nav');
     nav.innerHTML = PARTS.map((p, i) => `<div class="np${i === cur ? ' cur' : ''}" data-p="${i}"><b>Part ${p.n}:</b>` +
-      p.qs.map(n => `<button class="qb ${qStatus(n)}" type="button" data-q="${n}">${n}</button>`).join('') + `<i>${p.qs.length} questions</i></div>`).join('');
+      p.qs.map(n => `<button class="qb ${qStatus(n)}${flagged(n) ? ' flag' : ''}" type="button" data-q="${n}">${n}</button>`).join('') + `<i>${p.qs.length} questions${p.qs.some(flagged) ? ' · 🚩 ' + p.qs.filter(n => n === baseQ(n) && flagged(n)).length : ''}</i></div>`).join('');
     renderNavCur();
   }
   function renderNavCur() { $$('#nav .qb').forEach(b => b.classList.toggle('cur', +b.dataset.q === curQ)); }
@@ -297,8 +311,8 @@
     document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) document.body.classList.remove('focus'); });
   }
   function showGrid() { // before submitting: which questions are still empty
-    const h = `<h3 style="margin:0 0 .3rem">Review your answers</h3><p class="mmsg" style="margin:0 0 .4rem"><small>Dark = answered. Tap a number to go there.</small></p>` +
-      PARTS.map(p => `<div class="gpart">Part ${p.n}</div><div class="grid">${p.qs.map(n => `<button class="qb ${answered(n) ? 'ans' : ''}" type="button" data-q="${n}" data-close>${n}</button>`).join('')}</div>`).join('');
+    const h = `<h3 style="margin:0 0 .3rem">Review your answers</h3><p class="mmsg" style="margin:0 0 .4rem"><small>Dark = answered. 🚩 = look again. Tap a number to go there.</small></p>` +
+      PARTS.map(p => `<div class="gpart">Part ${p.n}</div><div class="grid">${p.qs.map(n => `<button class="qb ${answered(n) ? 'ans' : ''}${flagged(n) ? ' flag' : ''}" type="button" data-q="${n}" data-close>${n}</button>`).join('')}</div>`).join('');
     const m = panel(h); m.addEventListener('click', e => { const b = e.target.closest('.qb'); if (b) goQ(+b.dataset.q); });
   }
   function showResult() {
@@ -377,8 +391,8 @@
     if (!watching()) return; const w = W(); w.pt[cur] = (w.pt[cur] || 0) + 1;
     if (!NUDGE || waited || w.r[cur] == null || !PARTS[cur].qs.some(n => !answered(n))) return; // đang đọc bài lần đầu / đã xong hết: không nhắc
     const s = S.el - w.last, idle = (Date.now() - lastAct) / 1000;
-    if (s >= T_STUCK) waited = nudge('stuck', `${curQ && INFO[curQ] && INFO[curQ].part === cur && !answered(curQ) ? 'Câu ' + qLab(curQ) : 'Câu này'} lâu quá 2 phút rồi. Đoán tạm, đi tiếp, cuối giờ quay lại.`);
-    else if (s >= T_IDLE && idle >= T_IDLE) waited = nudge('idle', 'Em đang kẹt ở câu nào? Để câu đó lại, làm câu kế tiếp trước nhé.');
+    if (s >= T_STUCK) waited = nudge('stuck', `${curQ && INFO[curQ] && INFO[curQ].part === cur && !answered(curQ) ? 'Câu ' + qLab(curQ) : 'Câu này'} lâu quá 2 phút rồi. Đoán tạm, gắn cờ 🚩, đi tiếp, cuối giờ quay lại.`);
+    else if (s >= T_IDLE && idle >= T_IDLE) waited = nudge('idle', 'Em đang kẹt ở câu nào? Gắn cờ 🚩 câu đó, làm câu kế tiếp trước nhé.');
   }
   function nudge(kind, msg) { // true = đã hiện
     const w = W(); if (!NUDGE || w.off || w.nd.length >= ND_MAX || $('.modal') || (w.nd.length && S.el - w.nd[w.nd.length - 1][1] < ND_GAP)) return false;
@@ -392,8 +406,9 @@
     document.body.appendChild(d); setTimeout(() => d.remove(), 15000);
   }
   function watchHello() {
-    if (!watching() || W().hi || S.el > 5) return; W().hi = 1; save();
-    tip(NUDGE ? '👀 Web ghi lại thời gian từng câu cho em và cô xem, và nhắc nhẹ khi em kẹt lâu.' : '👀 Web ghi lại thời gian từng câu cho em và cô xem. Bài thi thử không có lời nhắc.');
+    if (S.phase !== 'work' || S.hi || S.el > 5) return; S.hi = 1; save();
+    const f = '🚩 Câu khó: bấm vào ô số câu để gắn cờ, cuối giờ quay lại.';
+    tip(!WATCH ? f : (NUDGE ? '👀 Web ghi lại thời gian từng câu cho em và cô xem, và nhắc nhẹ khi em kẹt lâu.' : '👀 Web ghi lại thời gian từng câu cho em và cô xem. Bài thi thử không có lời nhắc.') + '<br>' + f);
   }
   // --- báo cáo
   const qLab = n => INFO[n] && INFO[n].kind === 'two' ? `${INFO[n].base}–${INFO[n].base + 1}` : String(n);
@@ -414,6 +429,7 @@
     if (x.slow.length) L.push('Câu lâu nhất: ' + x.slow.map(n => `${qLab(n)} (${MT.fmt(w.t[n])} ${mk(n)})`).join(', '));
     if (x.over.length) L.push(`Trên 2 phút: ${x.over.length} câu, sai ${x.over.filter(n => !wOk(n)).length}`);
     if (x.chg.length) L.push('Đổi đáp án: ' + x.chg.slice(0, 8).map(n => `${qLab(n)} (${w.ch[n]} lần ${mk(n)})`).join(', ') + ` · đúng → sai ${x.rw.length}, sai → đúng ${x.wr.length}`);
+    if ((S.r1.fl || []).length) L.push('Còn gắn cờ khi nộp: ' + S.r1.fl.map(n => `${qLab(n)} ${mk(n)}`).join(', '));
     if (MODE === 'full' && x.late.length) L.push(`5 phút cuối: điền / sửa ${x.late.length} câu, sai ${x.late.filter(n => !wOk(n)).length}`);
     L.push(`Highlight nhiều nhất: ${x.hl}% bài đọc`);
     if (NUDGE) { const N = { stuck: 'kẹt lâu', idle: 'ngồi yên lâu', hl: 'tô nhiều', chg: 'đổi đáp án nhiều' }; L.push('Lời nhắc: ' + (w.nd.length ? w.nd.map(a => `${N[a[0]]} (phút ${Math.floor(a[1] / 60)})`).join(', ') : 'không có') + (w.off ? ' · em đã tắt nhắc' : '')); }
@@ -433,14 +449,14 @@
   async function onSubmit(sure) {
     if (S.phase === 'work') {
       const empty = QS.filter(n => !answered(n)).length;
-      if (!sure && !await modal(`Em chắc chắn muốn nộp bài chưa?${empty ? `<small>Còn ${empty} câu chưa làm.</small>` : ''}<small>Sau khi nộp, em sẽ thấy câu đúng / sai (chưa có đáp án) và được sửa câu sai 1 lần.</small>`, 'Nộp', 'Làm tiếp')) return;
+      if (!sure && !await modal(`Em chắc chắn muốn nộp bài chưa?${empty ? `<small>Còn ${empty} câu chưa làm.</small>` : ''}${flags().length ? `<small>🚩 Còn ${flags().length} câu gắn cờ: ${flags().map(qLab).join(', ')}.</small>` : ''}<small>Sau khi nộp, em sẽ thấy câu đúng / sai (chưa có đáp án) và được sửa câu sai 1 lần.</small>`, 'Nộp', 'Làm tiếp')) return;
       if (au) au.pause();
-      S.r1 = Object.assign(grade(S.ans), { el: S.el, leaves: S.leaves, startedAt: S.startedAt });
+      S.r1 = Object.assign(grade(S.ans), { el: S.el, leaves: S.leaves, startedAt: S.startedAt, fl: flags() });
       S.phase = S.r1.score === S.r1.total ? 'done' : 'r1';
       addHist(); save(); rebuild(); send(); showResult();
     } else if (S.phase === 'retry') {
       if (!fixedCount()) { await modal('Em chưa sửa câu sai nào. Sửa ít nhất 1 câu rồi nộp lần 2 nhé!', null, 'OK'); return; }
-      if (!await modal('Nộp bài lần 2?<small>Sau lần này sẽ hiện đáp án và giải thích.</small>', 'Nộp', 'Làm tiếp')) return;
+      if (!await modal(`Nộp bài lần 2?${flags().length ? `<small>🚩 Còn ${flags().length} câu gắn cờ: ${flags().map(qLab).join(', ')}.</small>` : ''}<small>Sau lần này sẽ hiện đáp án và giải thích.</small>`, 'Nộp', 'Làm tiếp')) return;
       if (au) au.pause();
       S.r2 = Object.assign(grade(S.ans), { el: S.el2, leaves: S.leaves2 });
       S.phase = 'done'; addHist(); save(); rebuild(); send(); showResult();
@@ -448,7 +464,7 @@
   }
   function startRetry() {
     if (S.phase !== 'r1') return;
-    S.phase = 'retry'; S.retryAt = Date.now(); save(); rebuild();
+    S.phase = 'retry'; S.fl = {}; S.retryAt = Date.now(); save(); rebuild();
     const first = QS.find(n => !S.r1.ok[n]); if (first) goQ(first);
   }
   async function retake() {

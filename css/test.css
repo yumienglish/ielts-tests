@@ -297,3 +297,9 @@ table.rt tr.ok td{background:#dcf7e6}table.rt tr.no td{background:#ffe0dd}
 .how{text-align:left;background:#f5f6ff;border-radius:12px;padding:.7rem .9rem;margin:0 0 1rem;font-size:.92rem;line-height:1.55}
 .how .g{color:var(--green)}.how .b{color:#c62839}
 @media (max-width:820px){.tip{bottom:8.2rem}}
+/* cờ 🚩 */
+.qn.canfl{cursor:pointer}.qn,.qb{position:relative}
+.qn.canfl:hover{background:#fff3d6}
+.qn.flag{background:#fff3d6;border-color:#f59f00}
+.qn.flag::after,.qb.flag::after{content:"🚩";position:absolute;top:-.6rem;right:-.55rem;font-size:.85rem;line-height:1;pointer-events:none}
+.qb.flag{border-color:#f59f00}.qb.flag::after{top:-.45rem;right:-.4rem;font-size:.7rem}
