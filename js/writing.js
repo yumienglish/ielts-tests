@@ -103,12 +103,30 @@
     if (S.phase === 'done') return;
     const n = [0, 1].map(i => words(S.t[i]));
     if (!n[0] && !n[1]) { toast('Write your answers first.'); return; }
+    const last = S.past && S.past[S.past.length - 1];
+    if (last && last.t.every((x, i) => x.trim() === S.t[i].trim())) { toast('This is the same as your last answer. Change something first.'); return; }
     const warn = [0, 1].filter(i => n[i] < MIN[i]).map(i => `Task ${i + 1}: ${n[i]} từ (cần ít nhất ${MIN[i]})`);
-    modal(`Em chắc chắn muốn nộp bài chưa?${warn.length ? `<small>⚠️ ${warn.join(' · ')}</small>` : ''}<small>Nộp xong sẽ không sửa được nữa.</small>`,
+    modal(`Em chắc chắn muốn nộp bài chưa?${warn.length ? `<small>⚠️ ${warn.join(' · ')}</small>` : ''}<small>Nộp xong vẫn làm lại được (nút Do it again).</small>`,
       [['Chưa, viết tiếp', 'ghost', null], ['Nộp bài', 'green', doSubmit]]);
   };
   function doSubmit() {
     S.t[S.cur] = ta.value; S.phase = 'done'; S.at = Date.now(); save(); render(); send();
+  }
+  /* ---------- do it again (cô 27/12): giữ bài cũ để sửa, hoặc viết lại từ đầu; bài đã nộp được cất trong S.past */
+  function again() {
+    if (S.phase !== 'done') return;
+    if (!S.sent && !P.has('nosend')) { toast('Wait – your last answer is still being sent.'); return; }
+    modal('Em muốn làm lại thế nào?<small>Bài đã nộp vẫn được giữ. Đồng hồ tính lại từ 0.</small>',
+      [['Thôi', 'ghost', null], ['Viết lại từ đầu', 'ghost', () => restart(false)], ['Sửa bài đã viết', 'green', () => restart(true)]]);
+  }
+  function restart(keep) {
+    const past = (S.past || []).concat([{ t: S.t.slice(), at: S.at, el: S.el }]).slice(-3);
+    S = { t: keep ? S.t.slice() : ['', ''], el: 0, startedAt: null, phase: 'work', cur: 0, leaves: 0, at: null, sent: false, warned: false, redo: (S.redo || 0) + 1, past };
+    away = false; sendState = ''; sendUi(); save(); show(0); render(); ta.focus();
+  }
+  function viewPast() {
+    const n0 = (S.redo || 0) - S.past.length + 1;
+    modal(`<div class="wpast">${S.past.map((p, k) => `<h3>Answer ${n0 + k} · ${new Date(p.at).toLocaleDateString('en-GB')}</h3>${p.t.map((x, i) => `<h4>Task ${i + 1} (${words(x)} words)</h4><p>${esc(x.trim() || '–')}</p>`).join('')}`).reverse().join('')}</div>`, [['Close', 'green', null]]);
   }
   function chunks(label, text) {
     const t = text.trim() || '(bỏ trống)', out = [];
@@ -120,7 +138,7 @@
     const tl = hms(S.el) + (S.el > LIMIT ? ` (giới hạn 60 phút → QUÁ GIỜ ${Math.ceil((S.el - LIMIT) / 60)} phút)` : ' (giới hạn 60 phút – trong giờ)');
     const secs = ['Task 1', 'Task 2'];
     return {
-      app: 'btvn', unit: 'IELTS Mock', title: `IELTS Mock – Writing ${T.date} – Task 1 + Task 2`, name: m.name || '', cls: m.cls || '', redo: 0,
+      app: 'btvn', unit: 'IELTS Mock', title: `IELTS Mock – Writing ${T.date} – Task 1 + Task 2${S.redo ? ` – LÀM LẠI lần ${S.redo + 1}` : ''}`, name: m.name || '', cls: m.cls || '', redo: S.redo || 0,
       attempt: 1, canRetry: false, startedAt: S.startedAt ? new Date(S.startedAt).toISOString() : null, submittedAt: new Date(S.at).toISOString(),
       timeTakenSec: S.el, leaves: S.leaves, score: 0, total: 0,
       sections: secs.map((id, i) => ({ id, title: `${id} · ${n[i]} words (cần ${MIN[i]}+)`, score: 0, total: 1, pending: true })),
@@ -155,14 +173,19 @@
     if (done) d.innerHTML = S.sent || P.has('nosend')
       ? '✅ <b>Submitted.</b> Your teacher will mark your writing and give you feedback.'
       : '⏳ <b>Submitted</b> – sending to your teacher…';
+    const r = $('#wredo'); r.hidden = !done;
+    const o = $('#wold'); o.hidden = !(S.past && S.past.length);
     clock(); counts();
   }
+
+  $('#wredo').onclick = again; $('#wold').onclick = viewPast;
 
   async function boot() {
     $('#tTitle').textContent = `IELTS Writing · ${T.title}`; document.title = `IELTS Writing – ${T.date}`;
     const YA = MT.YA(); if (YA && !YA.me()) await YA.require(MT.YA_OPTS);
     show(S.cur || 0); render();
     if (S.phase === 'done' && !S.sent) send();
+    if (P.has('again') && S.phase === 'done' && S.sent) again();
   }
   boot();
 })();

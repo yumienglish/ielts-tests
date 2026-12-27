@@ -40,12 +40,12 @@
       <a class="cov" href="${href}"><span class="bk">Real test · ${MT.esc(w.date)}</span><b>Writing</b><span class="sk">✍️ Task 1 + Task 2</span></a>
       <div class="tb2"><div class="row"><span class="badge ${k}">${done ? '✓ Submitted' : work ? 'In progress' : 'New'}</span></div>
       <div class="pcs"><span class="pcl">60 min · 150 + 250 words · your teacher marks it</span></div>
-      <a class="go ${k}" href="${href}">${done ? 'Review' : work ? 'Continue' : 'Start test'} <span>→</span></a></div></article>`;
+      <a class="go ${k}" href="${href}">${done ? 'Review' : work ? 'Continue' : 'Start test'} <span>→</span></a>${done ? `<a class="wagain" href="${href}&again=1">🔄 Do it again</a>` : ''}</div></article>`;
   }
   const SEG = () => `<div class="seg" id="skill">${['L', 'R', 'W'].map(k => `<button type="button" data-k="${k}" class="${skill === k ? 'on' : ''}">${{ L: '🎧 Listening', R: '📖 Reading', W: '✍️ Writing' }[k]}</button>`).join('')}</div>`;
   function testsView() {
     if (skill === 'W') return `<div class="tool">${SEG()}</div><div class="grid">${(window.WRITING || []).map(wCard).join('') || '<p class="empty">No writing tests yet.</p>'}</div>
-      <p class="note how">Writing = 60 minutes: Task 1 (150+ words) and Task 2 (250+ words). Submit once – your teacher marks it and sends you feedback.</p>`;
+      <p class="note how">Writing = 60 minutes: Task 1 (150+ words) and Task 2 (250+ words). Your teacher marks it and sends you feedback. You can do it again any time.</p>`;
     const cat = window.CATALOG || [];
     if (!cat.length) return '<p class="empty">No tests yet.</p>';
     const books = [...new Set(cat.map(t => t.book))].sort((a, b) => b - a);

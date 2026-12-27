@@ -257,3 +257,7 @@ table.hist{box-shadow:0 2px 10px rgba(60,70,140,.07)}
 
 /* Writing card (25/12) */
 .tc.bW .cov{--c1:#7b3fd1;--c2:#d0569b}
+
+/* Writing: làm lại (27/12) */
+.wagain{display:block;text-align:center;margin-top:.45rem;font-weight:700;color:var(--accink,#4350b8);text-decoration:none}
+.wagain:hover{text-decoration:underline}
