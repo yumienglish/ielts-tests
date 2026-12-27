@@ -23,6 +23,10 @@ window.COACH = (function () {
       '🐈 Đi dạo về rồi hả? Đọc lại câu đang làm dở rồi mình tiếp tục.'],
     half: ['🏃 Qua nửa đường rồi! Hít một hơi, chạy tiếp thôi.', '🍜 Được nửa tô rồi, ăn nốt cho nóng! Còn một nửa nữa thôi.'],
     done: ['🎉 Đủ câu hết rồi! Khoan ăn mừng: soát câu có cờ 🚩 và chính tả đã.', '🏁 Về đích phần này rồi! Còn giờ thì xem lại câu nào em đoán nhé.'],
+    // — bấm Ctrl + F (cả 2 chế độ, đã chặn)
+    find: ['🔍 Ctrl + F đi nghỉ mát rồi! Thi thật cũng không có đâu em. Dùng mắt lướt tìm tên riêng, con số trước nhé.',
+      '🕵️ Thám tử giỏi không cần Ctrl + F! Nhớ rằng bài đọc hay thay keyword bằng từ đồng nghĩa.',
+      '🙈 Bắt quả tang ngón tay bấm Ctrl + F! Đọc câu đầu mỗi đoạn để đoán đáp án nằm ở đâu nào.'],
     // — Listening (chỉ hiện khi audio dừng hoặc vừa hết 1 Part)
     pause: ['⏸ Audio đứng chờ em nãy giờ, buồn thiu luôn. Bấm ▶ nghe tiếp nhé!', '🎧 Im lặng quá, cô tưởng mất điện! Bấm ▶ nghe tiếp nào.'],
     gaps: ['🕳 Part {p} còn {k} câu trống. Đoán đi, sai không bị trừ điểm! Rồi đọc trước câu hỏi Part {nx}.',

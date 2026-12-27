@@ -443,7 +443,7 @@
   }
   function nudgeLines() {
     const w = S.w || { nd: [] }, a = w.nd.filter(x => !x[3]), on = !FULL || S.md === 'coach';
-    return ['Chế độ: ' + (FULL ? COACH.MODES[S.md] || COACH.MODES.real : 'Luyện 1 phần (có nhắc)')].concat(on ? ['Lời nhắc: ' + (a.length ? a.map(x => `${COACH.NAMES[x[0]] || x[0]} (phút ${Math.floor(x[1] / 60)})`).join(', ') : 'không có') + (w.off ? ' · em đã tắt nhắc' : '')] : []);
+    return ['Chế độ: ' + (FULL ? COACH.MODES[S.md] || COACH.MODES.real : 'Luyện 1 phần (có nhắc)')].concat(on ? ['Lời nhắc: ' + (a.length ? a.map(x => `${COACH.NAMES[x[0]] || x[0]} (phút ${Math.floor(x[1] / 60)})`).join(', ') : 'không có') + (w.off ? ' · em đã tắt nhắc' : '')] : [], S.cf ? [`Bấm Ctrl + F để tìm chữ: ${S.cf} lần (web đã chặn)`] : []);
   }
   function watchTeacher() {
     const x = wSum(); if (!x) return [{ label: '📊 Quá trình làm bài', text: nudgeLines().join('\n') }]; const w = x.w, L = [], mk = n => wOk(n) ? '✓' : '✗';
@@ -726,6 +726,17 @@
   }
   function unwrap(m) { const p = m.parentNode; while (m.firstChild) p.insertBefore(m.firstChild, m); p.removeChild(m); p.normalize(); }
 
+  // Chặn tìm chữ trong trang (Ctrl/⌘ + F, Ctrl/⌘ + G, F3; Firefox: / và ') tới khi xem đáp án – cô 27/12. Menu ⋮ → Find của trình duyệt thì web không chặn được.
+  window.addEventListener('keydown', e => {
+    if (!S || S.phase === 'done') return;
+    const k = String(e.key || '').toLowerCase(), typing = /INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName || '');
+    const mod = (e.ctrlKey || e.metaKey) && !e.altKey && (/^[fg]$/.test(k) || /^Key[FG]$/.test(e.code || ''));
+    const find = mod || k === 'f3', quick = !typing && !e.ctrlKey && !e.metaKey && !e.altKey && (k === '/' || k === "'");
+    if (!find && !quick) return;
+    e.preventDefault(); if (!find || e.repeat || choosing) return;
+    if (S.phase === 'work') { S.cf = (S.cf || 0) + 1; save(); }
+    COACH.tip(COACH.line('find'), 'find');
+  }, true);
   document.addEventListener('keydown', e => {
     if (e.key === ' ' && au && !$('.modal') && !/INPUT|SELECT|TEXTAREA|BUTTON/.test(document.activeElement.tagName)) { e.preventDefault(); $('#pp').click(); }
   });
