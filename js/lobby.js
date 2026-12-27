@@ -42,9 +42,15 @@
       <div class="pcs"><span class="pcl">60 min · 150 + 250 words · your teacher marks it</span></div>
       <a class="go ${k}" href="${href}">${done ? 'Review' : work ? 'Continue' : 'Start test'} <span>→</span></a>${done ? `<a class="wagain" href="${href}&again=1">🔄 Do it again</a>` : ''}</div></article>`;
   }
+  /* 🧠 cụm từ Core (cô 27/12, bản chơi thử): chỉ tester thấy thẻ; mở cho học sinh = đổi DRILL_ALL thành true */
+  const DRILL_ALL = false, isTester = () => { const m = MT.YA() && MT.YA().me(); return !!m && String(m.user).toLowerCase() === 'thedukeofgamers'; };
+  const dCard = () => { if (!DRILL_ALL && !isTester()) return ''; const s = MT.get('ielts-drill-c5') || {}, n = Object.values(s.ph || {}).filter(x => x.lv).length;
+    return `<article class="tc bW"><a class="cov" href="drill.html?c=5"><span class="bk">Task 2 · Core 5${DRILL_ALL ? '' : ' · 🔒 TEST ONLY'}</span><b>Phrase Drill</b><span class="sk">🧠 Education · 24 phrases</span></a>
+      <div class="tb2"><div class="row"><span class="badge ${n ? 'work' : 'new'}">${n ? `${n}/24 learned` : 'New'}</span></div><div class="pcs"><span class="pcl">10 min a day · review after 1, 3 and 7 days</span></div>
+      <a class="go ${n ? 'work' : 'new'}" href="drill.html?c=5">${n ? 'Continue' : 'Start'} <span>→</span></a></div></article>`; };
   const SEG = () => `<div class="seg" id="skill">${['L', 'R', 'W'].map(k => `<button type="button" data-k="${k}" class="${skill === k ? 'on' : ''}">${{ L: '🎧 Listening', R: '📖 Reading', W: '✍️ Writing' }[k]}</button>`).join('')}</div>`;
   function testsView() {
-    if (skill === 'W') return `<div class="tool">${SEG()}</div><div class="grid">${(window.WRITING || []).map(wCard).join('') || '<p class="empty">No writing tests yet.</p>'}</div>
+    if (skill === 'W') return `<div class="tool">${SEG()}</div><div class="grid">${(window.WRITING || []).map(wCard).join('') + dCard() || '<p class="empty">No writing tests yet.</p>'}</div>
       <p class="note how">Writing = 60 minutes: Task 1 (150+ words) and Task 2 (250+ words). Your teacher marks it and sends you feedback. You can do it again any time.</p>`;
     const cat = window.CATALOG || [];
     if (!cat.length) return '<p class="empty">No tests yet.</p>';
