@@ -303,3 +303,11 @@ table.rt tr.ok td{background:#dcf7e6}table.rt tr.no td{background:#ffe0dd}
 .qn.flag{background:#fff3d6;border-color:#f59f00}
 .qn.flag::after,.qb.flag::after{content:"🚩";position:absolute;top:-.6rem;right:-.55rem;font-size:.85rem;line-height:1;pointer-events:none}
 .qb.flag{border-color:#f59f00}.qb.flag::after{top:-.45rem;right:-.4rem;font-size:.7rem}
+/* chọn chế độ */
+.cmode .mbox{max-width:600px;border-radius:18px;text-align:center}
+.cmode h3{margin:.2rem 0 1rem;color:var(--accink);font-size:1.25rem}.cmode p{margin:.9rem 0 0;font-size:.85rem;color:var(--soft)}
+.cm{display:grid;grid-template-columns:1fr 1fr;gap:.8rem}
+.cm button{display:flex;flex-direction:column;align-items:center;gap:.35rem;padding:1.1rem .9rem;border:2px solid var(--line2);border-radius:16px;background:#fff;color:var(--ink);font:inherit;cursor:pointer}
+.cm button:hover,.cm button:focus-visible{border-color:var(--acc);background:#f5f6ff;outline:none}
+.cm i{font-style:normal;font-size:2.4rem;line-height:1.1}.cm b{font-size:1.1rem;color:var(--accink)}.cm span{font-size:.92rem;line-height:1.4}
+@media (max-width:520px){.cm{grid-template-columns:1fr}.cm i{font-size:2rem}}

@@ -50,7 +50,7 @@
     $('#wcount').innerHTML = `Words: <b class="${n >= MIN[S.cur] ? 'ok' : ''}">${n}</b> <small>/ ${MIN[S.cur]}+</small>`;
   }
   function show(i) {
-    S.cur = i; save();
+    S.cur = i; quiet = 0; save();
     document.querySelectorAll('#wtabs button').forEach(b => b.classList.toggle('on', +b.dataset.t === i));
     $('#wq').innerHTML = promptHtml(i); $('#wq').scrollTop = 0;
     ta.value = S.t[i]; ta.placeholder = `Write your Task ${i + 1} answer here…`;
@@ -58,10 +58,29 @@
   }
   $('#wtabs').onclick = e => { const b = e.target.closest('button'); if (b) show(+b.dataset.t); };
   let tSave;
+  /* ---------- chế độ + lời nhắc (cô 27/12, câu nhắc ở js/coach.js). S.md 'coach' | 'real'; S.nd [loại, giây, task, 1 = lời khen]; S.tt giây mỗi Task; S.off em tắt nhắc */
+  let quiet = 0, tipAt = -99;
+  function nudge(kind, v, free) {
+    if (S.phase !== 'work' || S.md !== 'coach' || S.off || $('.modal')) return; const nd = S.nd || (S.nd = []), bad = nd.filter(x => !x[3]);
+    if (free ? nd.some(x => x[0] === kind && x[2] === S.cur) : bad.length >= 5 || bad.filter(x => x[0] === kind).length >= 2 || S.el - tipAt < 60) return;
+    nd.push([kind, S.el, S.cur, free ? 1 : 0]); tipAt = S.el; save(); COACH.tip(COACH.line(kind, v), kind, free ? null : () => { S.off = true; save(); });
+  }
+  function coachTick() {
+    S.tt = S.tt || [0, 0]; S.tt[S.cur]++; quiet++;
+    if (S.el === LIMIT - 300) nudge('wend', null, true);
+    else if (S.cur === 0 && S.tt[0] >= 1200 && words(S.t[1]) < 50 && !(S.nd || []).some(x => x[0] === 'wt1')) nudge('wt1');
+    else if (quiet === 150 && S.el < LIMIT - 300) nudge(S.cur ? 'w2' : 'w1');
+  }
+  async function pickMode() {
+    if (S.phase !== 'work' || S.md) return;
+    if (S.startedAt) { S.md = 'real'; save(); return; }
+    S.md = await COACH.choose(); save(); COACH.tip(COACH.HI[S.md], 'hi'); ta.focus();
+  }
   ta.addEventListener('input', () => {
     if (S.phase === 'done') return;
     if (!S.startedAt) S.startedAt = Date.now();
-    S.t[S.cur] = ta.value; counts();
+    S.t[S.cur] = ta.value; quiet = 0; counts();
+    if (words(S.t[S.cur]) >= MIN[S.cur]) nudge('wmin', { n: MIN[S.cur] }, true);
     clearTimeout(tSave); tSave = setTimeout(save, 400);
   });
   ta.addEventListener('paste', e => { e.preventDefault(); toast('Please type your answer yourself – pasting is turned off.'); });
@@ -73,7 +92,7 @@
   }
   setInterval(() => {
     if (S.phase !== 'work' || document.hidden || !S.startedAt) return;
-    S.el++; clock();
+    S.el++; clock(); coachTick();
     if (S.el % 10 === 0) save();
     if (S.el >= LIMIT && !S.warned) {
       S.warned = true; save();
@@ -81,9 +100,9 @@
         [['Làm tiếp', 'ghost', null], ['Nộp luôn', 'green', doSubmit]]);
     }
   }, 1000);
-  let away = false;
+  let away = false, awayAt = 0;
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { if (!away && S.phase === 'work' && S.startedAt) { away = true; S.leaves++; save(); } } else away = false;
+    if (document.hidden) { if (!away && S.phase === 'work' && S.startedAt) { away = true; awayAt = Date.now(); S.leaves++; save(); } } else if (away) { away = false; quiet = 0; if (Date.now() - awayAt >= 5000) nudge('away'); }
   });
 
   /* ---------- modal / toast */
@@ -122,7 +141,7 @@
   function restart(keep) {
     const past = (S.past || []).concat([{ t: S.t.slice(), at: S.at, el: S.el }]).slice(-3);
     S = { t: keep ? S.t.slice() : ['', ''], el: 0, startedAt: null, phase: 'work', cur: 0, leaves: 0, at: null, sent: false, warned: false, redo: (S.redo || 0) + 1, past };
-    away = false; sendState = ''; sendUi(); save(); show(0); render(); ta.focus();
+    away = false; sendState = ''; sendUi(); save(); show(0); render(); ta.focus(); pickMode();
   }
   function viewPast() {
     const n0 = (S.redo || 0) - S.past.length + 1;
@@ -135,10 +154,10 @@
   }
   function payload() {
     const m = (MT.YA() && MT.YA().me()) || {}, n = [0, 1].map(i => words(S.t[i]));
-    const tl = hms(S.el) + (S.el > LIMIT ? ` (giới hạn 60 phút → QUÁ GIỜ ${Math.ceil((S.el - LIMIT) / 60)} phút)` : ' (giới hạn 60 phút – trong giờ)');
+    const tl = hms(S.el) + (S.el > LIMIT ? ` (giới hạn 60 phút → QUÁ GIỜ ${Math.ceil((S.el - LIMIT) / 60)} phút)` : ' (giới hạn 60 phút – trong giờ)') + `\nTask 1: ${hms((S.tt || [0])[0])} · Task 2: ${hms((S.tt || [0, 0])[1])}\nChế độ: ${COACH.MODES[S.md] || COACH.MODES.real}` + (S.md === 'coach' ? `\nLời nhắc: ${(S.nd || []).filter(x => !x[3]).map(x => `${COACH.NAMES[x[0]] || x[0]} (phút ${Math.floor(x[1] / 60)})`).join(', ') || 'không có'}${S.off ? ' · em đã tắt nhắc' : ''}` : '');
     const secs = ['Task 1', 'Task 2'];
     return {
-      app: 'btvn', unit: 'IELTS Mock', title: `IELTS Mock – Writing ${T.date} – Task 1 + Task 2${S.redo ? ` – LÀM LẠI lần ${S.redo + 1}` : ''}`, name: m.name || '', cls: m.cls || '', redo: S.redo || 0,
+      app: 'btvn', mailNow: true, unit: 'IELTS Mock', title: `IELTS Mock – Writing ${T.date} – Task 1 + Task 2${S.redo ? ` – LÀM LẠI lần ${S.redo + 1}` : ''}`, name: m.name || '', cls: m.cls || '', redo: S.redo || 0,
       attempt: 1, canRetry: false, startedAt: S.startedAt ? new Date(S.startedAt).toISOString() : null, submittedAt: new Date(S.at).toISOString(),
       timeTakenSec: S.el, leaves: S.leaves, score: 0, total: 0,
       sections: secs.map((id, i) => ({ id, title: `${id} · ${n[i]} words (cần ${MIN[i]}+)`, score: 0, total: 1, pending: true })),
@@ -185,6 +204,7 @@
     const YA = MT.YA(); if (YA && !YA.me()) await YA.require(MT.YA_OPTS);
     show(S.cur || 0); render();
     if (S.phase === 'done' && !S.sent) send();
+    pickMode();
     if (P.has('again') && S.phase === 'done' && S.sent) again();
   }
   boot();
