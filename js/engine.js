@@ -67,7 +67,7 @@
     document.title = full + ' – IELTS Mock Tests';
     $('#tTitle').textContent = full + (MODE === 'full' ? '' : ` · ${MT.modeName(SK, MODE)}`);
     const fs = parseFloat(localStorage.getItem('ielts-mt-fs-dev')); if (fs) document.documentElement.style.setProperty('--fs', fs + 'px');
-    setupChrome(); setupAudio(); buildAll(); setupHighlight(); tick(); setInterval(tick, 1000);
+    setupChrome(); setupAudio(); buildAll(); setupHighlight(); watchHello(); tick(); setInterval(tick, 1000);
     if ((S.r1 && !S.sent1) || (S.r2 && !S.sent2)) send();
   }
 
@@ -141,7 +141,7 @@
     $$('#main .pane').forEach(p => p.classList.toggle('show', p.id === id));
   }
   function showPart(i, quiet) {
-    cur = Math.max(0, Math.min(PARTS.length - 1, i)); S.cur = cur; save();
+    const was = cur; cur = Math.max(0, Math.min(PARTS.length - 1, i)); S.cur = cur; if (cur !== was) watchPart(); save();
     $$('#main .part').forEach(d => { d.hidden = +d.dataset.p !== cur; });
     $$('#main .pane').forEach(p => { p.scrollTop = 0; });
     const p = PARTS[cur];
@@ -215,18 +215,19 @@
       const c = e.target.closest('.card'), dz = e.target.closest('.dz');
       if (c && !marked()) { const same = pick && pick.v === c.dataset.v && pick.b === c.dataset.b; $$('.card.pick').forEach(x => x.classList.remove('pick')); pick = same ? null : { v: c.dataset.v, b: c.dataset.b }; if (pick) c.classList.add('pick'); return; }
       if (dz) { const n = +dz.dataset.q; curQ = n; renderNavCur(); if (!editable(n)) return;
-        if (pick && pick.b === dz.dataset.b) { setAns(n, pick.v); pick = null; $$('.card.pick').forEach(x => x.classList.remove('pick')); }
+        if (pick && pick.b === dz.dataset.b) { setAns(n, pick.v); watchCommit(n, pick.v); pick = null; $$('.card.pick').forEach(x => x.classList.remove('pick')); }
         else if (S.ans[n]) setAns(n, ''); }
     });
     qs.addEventListener('dragstart', e => { const c = e.target.closest && e.target.closest('.card'); if (!c || marked()) return; e.dataTransfer.setData('text/plain', c.dataset.b + '|' + c.dataset.v); e.dataTransfer.effectAllowed = 'copy'; });
     qs.addEventListener('dragover', e => { const dz = e.target.closest && e.target.closest('.dz'); if (dz && editable(+dz.dataset.q)) { e.preventDefault(); dz.classList.add('over'); } });
     qs.addEventListener('dragleave', e => { const dz = e.target.closest && e.target.closest('.dz'); if (dz) dz.classList.remove('over'); });
     qs.addEventListener('drop', e => { const dz = e.target.closest && e.target.closest('.dz'); if (!dz) return; e.preventDefault(); dz.classList.remove('over');
-      const [b, v] = (e.dataTransfer.getData('text/plain') || '').split('|'); if (b === dz.dataset.b && v) setAns(+dz.dataset.q, v); });
+      const [b, v] = (e.dataTransfer.getData('text/plain') || '').split('|'); if (b === dz.dataset.b && v) { setAns(+dz.dataset.q, v); watchCommit(+dz.dataset.q, v); } });
   }
   let saveT = null;
   function setAns(n, v) {
     if (!editable(n)) return; if (!S.startedAt) S.startedAt = Date.now();
+    watchAns(n, v);
     S.ans[n] = v; curQ = n; const dz = $(`#qs .dz[data-q="${n}"]`); if (dz) fillDz(dz);
     clearTimeout(saveT); saveT = setTimeout(save, 300); renderNav(); renderChrome();
   }
@@ -235,8 +236,8 @@
     if (el.type === 'checkbox') {
       const box = el.closest('.qitem'), on = $$('input:checked', box);
       if (on.length > 2) { el.checked = false; toast('Choose only TWO letters.'); return; }
-      setAns(n, on.map(x => x.value));
-    } else setAns(n, el.value);
+      setAns(n, on.map(x => x.value)); if (on.length === 2) watchCommit(n, on.map(x => x.value));
+    } else { setAns(n, el.value); if (el.type !== 'text' || e.type === 'change') watchCommit(n, el.value); }
   }
 
   /* ============ NAV (bottom) */
@@ -308,7 +309,7 @@
     const h = `<div class="res">${R.band != null ? `<p class="rb">Band Score: ${MT.bandTxt(R.band)}</p>` : ''}<p class="rs">${R.score}/${R.total}</p><p class="rt">🕓 ${hms(S.r1.el + (both ? S.r2.el : 0))}</p>` +
       (both ? `<p class="note">Try 1: ${S.r1.score}/${S.r1.total}${S.r1.band != null ? ' · Band ' + MT.bandTxt(S.r1.band) : ''}</p>` : '') +
       (!done ? `<p class="note">The answers are hidden for now. Fix your wrong answers once — then you will see the answers and explanations.</p>` : '') +
-      `<table class="rt"><tr><th>#</th><th>${both ? 'Try 1' : 'Your Answer'}</th>${both ? '<th>Try 2</th>' : ''}${done ? '<th>Correct Answer</th>' : ''}</tr>${rows}</table>` +
+      watchStudent() + `<table class="rt"><tr><th>#</th><th>${both ? 'Try 1' : 'Your Answer'}</th>${both ? '<th>Try 2</th>' : ''}${done ? '<th>Correct Answer</th>' : ''}</tr>${rows}</table>` +
       `<div class="mbtns" style="justify-content:center">${S.phase === 'r1' ? '<button class="btn orange" type="button" id="goFix" data-close>🔁 Fix wrong answers</button>' : '<button class="btn" type="button" data-close>See explanations</button>'}</div></div>`;
     const m = panel(h, true); const g = $('#goFix', m); if (g) g.addEventListener('click', startRetry);
   }
@@ -318,7 +319,7 @@
   function tick() {
     if (!S) return;
     const vis = !document.hidden;
-    if (vis && S.phase === 'work' && (SK === 'R' || S.started || MODE !== 'full' || (au && !au.paused))) { S.el++; if (!S.startedAt) S.startedAt = Date.now(); if (S.el % 5 === 0) save(); }
+    if (vis && S.phase === 'work' && (SK === 'R' || S.started || MODE !== 'full' || (au && !au.paused))) { S.el++; if (!S.startedAt) S.startedAt = Date.now(); if (S.el % 5 === 0) save(); watchTick(); }
     if (vis && S.phase === 'retry') { S.el2++; if (S.el2 % 5 === 0) save(); }
     showTime();
   }
@@ -343,6 +344,90 @@
     if (await modal(`⏰ Hết giờ (${LIMIT / 60} phút)!<small>Em muốn nộp luôn hay làm tiếp? Đồng hồ vẫn chạy — thời gian làm thêm sẽ ghi trong bài nộp.</small>`, 'Nộp luôn', 'Làm tiếp') && S.phase === 'work') onSubmit(true);
   }
   const timeLine = el => hms(el) + (LIMIT ? ` (giới hạn ${LIMIT / 60} phút${el > LIMIT ? ` → QUÁ GIỜ ${Math.ceil((el - LIMIT) / 60)} phút` : ' – trong giờ'})` : '');
+
+  /* ============ THEO DÕI QUÁ TRÌNH LÀM BÀI (cô 27/12) – chỉ Reading, chỉ lần 1
+     Luyện 1 Passage: nhắc nhẹ, tối đa 3 lần. Full test: KHÔNG nhắc, chỉ ghi lại → em xem ở kết quả, cô nhận trong mail.
+     S.w: t giây/câu · r giây đọc trước câu đầu của Passage · pt giây/Passage · f đáp án đầu · c đáp án gần nhất · ch số lần đổi · at lúc sửa gần nhất · hl % tô nhiều nhất · nd lời nhắc đã hiện · off em tắt nhắc
+     Giây/câu = từ lần trả lời trước tới lúc trả lời câu này (câu chọn / nối: em nghĩ xong mới bấm, nên không tính từ lúc bấm vào câu). */
+  const WATCH = SK === 'R', NUDGE = WATCH && MODE !== 'full';
+  const T_STUCK = 120, T_IDLE = 90, HL_MAX = 15, CH_MAX = 3, ND_MAX = 3, ND_GAP = 60;
+  const W = () => S.w || (S.w = { t: {}, r: {}, pt: {}, f: {}, c: {}, ch: {}, at: {}, hl: {}, nd: [], off: false, last: S.el, from: S.el });
+  const watching = () => WATCH && S && S.phase === 'work';
+  let lastAct = Date.now(), waited = false;
+  ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchmove', 'scroll'].forEach(k => document.addEventListener(k, () => { lastAct = Date.now(); }, { capture: true, passive: true }));
+  function watchAns(n) {
+    if (!watching()) return; const w = W();
+    if (w.r[cur] == null) w.r[cur] = w.pt[cur] || 0; else w.t[n] = (w.t[n] || 0) + Math.max(0, S.el - w.last);
+    w.last = S.el; w.at[n] = S.el; waited = false;
+  }
+  function watchCommit(n, v) { // đáp án đã chọn xong (gõ chữ: khi rời ô; chọn 2: khi đủ 2)
+    if (!watching()) return; const w = W(), x = Array.isArray(v) ? v.slice().sort().join(', ') : MT.norm(v); if (!x) return;
+    if (w.f[n] == null) w.f[n] = v;
+    else if (w.c[n] !== x) { w.ch[n] = (w.ch[n] || 0) + 1; if (w.ch[n] === CH_MAX) nudge('chg', `Em đã đổi đáp án câu ${qLab(n)} tới ${CH_MAX} lần. Tìm đúng câu chứng cứ trong bài rồi hãy chọn.`); }
+    w.c[n] = x;
+  }
+  function watchPart() { if (watching()) { W().last = S.el; waited = false; } }
+  function watchHl() {
+    if (!watching()) return; const box = $(`#ps .part[data-p="${cur}"]`); if (!box) return;
+    const pc = Math.round($$('mark.uhl', box).reduce((a, m) => a + m.textContent.length, 0) / Math.max(1, box.textContent.length) * 100), w = W();
+    w.hl[cur] = Math.max(w.hl[cur] || 0, pc); save();
+    if (pc > HL_MAX && !w.nd.some(x => x[0] === 'hl')) nudge('hl', 'Em tô hơi nhiều rồi. Chỉ tô tên riêng, con số và từ khóa của câu hỏi.');
+  }
+  function watchTick() {
+    if (!watching()) return; const w = W(); w.pt[cur] = (w.pt[cur] || 0) + 1;
+    if (!NUDGE || waited || w.r[cur] == null || !PARTS[cur].qs.some(n => !answered(n))) return; // đang đọc bài lần đầu / đã xong hết: không nhắc
+    const s = S.el - w.last, idle = (Date.now() - lastAct) / 1000;
+    if (s >= T_STUCK) waited = nudge('stuck', `${curQ && INFO[curQ] && INFO[curQ].part === cur && !answered(curQ) ? 'Câu ' + qLab(curQ) : 'Câu này'} lâu quá 2 phút rồi. Đoán tạm, đi tiếp, cuối giờ quay lại.`);
+    else if (s >= T_IDLE && idle >= T_IDLE) waited = nudge('idle', 'Em đang kẹt ở câu nào? Để câu đó lại, làm câu kế tiếp trước nhé.');
+  }
+  function nudge(kind, msg) { // true = đã hiện
+    const w = W(); if (!NUDGE || w.off || w.nd.length >= ND_MAX || $('.modal') || (w.nd.length && S.el - w.nd[w.nd.length - 1][1] < ND_GAP)) return false;
+    w.nd.push([kind, S.el]); save(); tip('💡 ' + msg, true); return true;
+  }
+  function tip(html, canOff) {
+    $$('.tip').forEach(x => x.remove());
+    const d = document.createElement('div'); d.className = 'tip'; d.setAttribute('role', 'status');
+    d.innerHTML = `<p>${html}</p><div>${canOff ? '<button type="button" data-off>Tắt nhắc</button>' : ''}<button type="button" class="k" data-k>OK</button></div>`;
+    d.onclick = e => { if (e.target.closest('[data-off]')) { W().off = true; save(); } if (e.target.closest('button')) d.remove(); };
+    document.body.appendChild(d); setTimeout(() => d.remove(), 15000);
+  }
+  function watchHello() {
+    if (!watching() || W().hi || S.el > 5) return; W().hi = 1; save();
+    tip(NUDGE ? '👀 Web ghi lại thời gian từng câu cho em và cô xem, và nhắc nhẹ khi em kẹt lâu.' : '👀 Web ghi lại thời gian từng câu cho em và cô xem. Bài thi thử không có lời nhắc.');
+  }
+  // --- báo cáo
+  const qLab = n => INFO[n] && INFO[n].kind === 'two' ? `${INFO[n].base}–${INFO[n].base + 1}` : String(n);
+  const wOk = n => INFO[n].kind === 'two' ? S.r1.ok[INFO[n].base] && S.r1.ok[INFO[n].base + 1] : S.r1.ok[n];
+  const wOkVal = (n, v) => { const k = String(secPart(INFO[n].part).keys[INFO[n].base]); return INFO[n].kind === 'two' ? [].concat(v).slice().sort().join() === k.split(/[,/ ]+/).filter(Boolean).sort().join() : INFO[n].kind === 'gap' ? MT.gapOk(v, k) : v === k; };
+  const wQs = () => QS.filter(n => INFO[n].kind !== 'two' || n === INFO[n].base);
+  const wData = () => WATCH && S.w && S.r1 ? S.w : null;
+  function watchItem(n) { const w = wData(); if (!w || (INFO[n].kind === 'two' && n !== INFO[n].base)) return {}; const o = {}; if (w.t[n]) o.t = w.t[n]; if (w.ch[n]) o.ch = w.ch[n]; return o; }
+  function wSum() {
+    const w = wData(); if (!w) return null; const q = wQs();
+    return { w, slow: q.filter(n => w.t[n] >= 60).sort((a, b) => w.t[b] - w.t[a]).slice(0, 4), over: q.filter(n => w.t[n] >= T_STUCK), chg: q.filter(n => w.ch[n]).sort((a, b) => w.ch[b] - w.ch[a]),
+      rw: q.filter(n => w.ch[n] && !wOk(n) && wOkVal(n, w.f[n])), wr: q.filter(n => w.ch[n] && wOk(n) && !wOkVal(n, w.f[n])),
+      late: q.filter(n => w.at[n] != null && w.at[n] >= S.r1.el - 300), hl: Math.max(0, ...Object.values(w.hl)) };
+  }
+  function watchTeacher() {
+    const x = wSum(); if (!x) return []; const w = x.w, L = [], mk = n => wOk(n) ? '✓' : '✗';
+    L.push(PARTS.map((p, i) => `Passage ${p.n}: ${MT.fmt(w.pt[i] || 0)}${w.r[i] != null ? ` (đọc trước câu đầu ${MT.fmt(w.r[i])})` : ' (chưa trả lời câu nào)'}`).join('\n'));
+    if (x.slow.length) L.push('Câu lâu nhất: ' + x.slow.map(n => `${qLab(n)} (${MT.fmt(w.t[n])} ${mk(n)})`).join(', '));
+    if (x.over.length) L.push(`Trên 2 phút: ${x.over.length} câu, sai ${x.over.filter(n => !wOk(n)).length}`);
+    if (x.chg.length) L.push('Đổi đáp án: ' + x.chg.slice(0, 8).map(n => `${qLab(n)} (${w.ch[n]} lần ${mk(n)})`).join(', ') + ` · đúng → sai ${x.rw.length}, sai → đúng ${x.wr.length}`);
+    if (MODE === 'full' && x.late.length) L.push(`5 phút cuối: điền / sửa ${x.late.length} câu, sai ${x.late.filter(n => !wOk(n)).length}`);
+    L.push(`Highlight nhiều nhất: ${x.hl}% bài đọc`);
+    if (NUDGE) { const N = { stuck: 'kẹt lâu', idle: 'ngồi yên lâu', hl: 'tô nhiều', chg: 'đổi đáp án nhiều' }; L.push('Lời nhắc: ' + (w.nd.length ? w.nd.map(a => `${N[a[0]]} (phút ${Math.floor(a[1] / 60)})`).join(', ') : 'không có') + (w.off ? ' · em đã tắt nhắc' : '')); }
+    if (w.from > 5) L.push(`(Chỉ ghi được từ phút ${Math.floor(w.from / 60)}: em bắt đầu bài trước khi có chức năng này.)`);
+    return [{ label: '📊 Quá trình làm bài', text: L.join('\n') }];
+  }
+  function watchStudent() {
+    const x = wSum(); if (!x) return ''; const w = x.w, L = [], mk = n => `<b class="${wOk(n) ? 'g' : 'b'}">${wOk(n) ? '✓' : '✗'}</b>`;
+    if (PARTS.length > 1) L.push('Time: ' + PARTS.map((p, i) => `Passage ${p.n} <b>${MT.fmt(w.pt[i] || 0)}</b>`).join(' · '));
+    if (x.slow.length) L.push('Slowest: ' + x.slow.map(n => `Q${qLab(n)} ${MT.fmt(w.t[n])} ${mk(n)}`).join(' · '));
+    if (x.chg.length) L.push('Changed answers: ' + x.chg.slice(0, 6).map(n => `Q${qLab(n)} ×${w.ch[n]} ${mk(n)}`).join(' · ')); // không nói "đúng → sai" ở đây: lộ đáp án trước lần 2
+    if (x.hl) L.push(`Highlighted: ${x.hl}% of the passage`);
+    return L.length ? `<div class="how"><b>📊 How you worked</b>${L.map(l => `<div>${l}</div>`).join('')}</div>` : '';
+  }
 
   /* ============ SUBMIT */
   async function onSubmit(sure) {
@@ -391,7 +476,7 @@
   }
   function items(R) {
     return QS.map(n => { const k = secPart(INFO[n].part).keys[INFO[n].base];
-      return { sec: 'Part ' + PARTS[INFO[n].part].n, n: 'Q' + n, q: qText(n), ans: ansOf(R.ans, n) || '(trống)', correct: String(k), ok: !!R.ok[n] }; });
+      return { sec: 'Part ' + PARTS[INFO[n].part].n, n: 'Q' + n, q: qText(n), ans: ansOf(R.ans, n) || '(trống)', correct: String(k), ok: !!R.ok[n], ...(R === S.r1 ? watchItem(n) : {}) }; });
   }
   function sections(its) {
     return PARTS.map(p => { const id = 'Part ' + p.n, x = its.filter(i => i.sec === id);
@@ -407,7 +492,8 @@
     const its = items(S.r1);
     return Object.assign(base(), { attempt: 1, canRetry: S.r1.score < S.r1.total, startedAt: iso(S.r1.startedAt || S.startedAt), submittedAt: iso(S.r1.at), timeTakenSec: S.r1.el,
       leaves: S.r1.leaves, score: S.r1.score, total: S.r1.total, sections: sections(its), items: its,
-      extras: [{ label: '⏱ Thời gian làm', text: timeLine(S.r1.el) }].concat(S.r1.band != null ? [{ label: 'Band (lần 1)', text: `${MT.skillName(SK)} ${S.r1.score}/40 ≈ band ${MT.bandTxt(S.r1.band)}` }] : []) });
+      extras: [{ label: '⏱ Thời gian làm', text: timeLine(S.r1.el) }].concat(S.r1.band != null ? [{ label: 'Band (lần 1)', text: `${MT.skillName(SK)} ${S.r1.score}/40 ≈ band ${MT.bandTxt(S.r1.band)}` }] : [], watchTeacher()),
+      ...(WATCH ? { mailNow: true } : {}) }); // mailNow: gửi mail ngay dù đang bật mail tóm tắt 7h (báo cáo quá trình chỉ nằm trong mail này)
   }
   function payload2() {
     const its = items(S.r2), first = items(S.r1);
@@ -583,7 +669,7 @@
     bar.addEventListener('mousedown', e => e.preventDefault());
     bar.addEventListener('click', e => {
       const a = e.target.dataset.a;
-      if (a === 'hl' && range) wrap(range);
+      if (a === 'hl' && range) { wrap(range); watchHl(); }
       if (a === 'clr') { if (markEl) unwrap(markEl); else if (range) $$('mark.uhl').filter(m => range.intersectsNode(m)).forEach(unwrap); }
       getSelection().removeAllRanges(); hide();
     });
