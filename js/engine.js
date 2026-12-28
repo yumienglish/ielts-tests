@@ -368,7 +368,7 @@
      Giây/câu = từ lần trả lời trước tới lúc trả lời câu này (câu chọn / nối: em nghĩ xong mới bấm, nên không tính từ lúc bấm vào câu). */
   const WATCH = SK === 'R', FULL = MODE === 'full';
   const coaching = () => !!S && S.phase === 'work' && !choosing && (!FULL || S.md === 'coach');
-  const T_STUCK = 120, T_IDLE = 90, HL_MAX = 15, CH_MAX = 3, ND_MAX = 3, ND_GAP = 60;
+  const T_STUCK = 120, T_IDLE = 90, PACE = [900, 1500], CH_MAX = 3, ND_MAX = 3, ND_GAP = 60;
   const W = () => S.w || (S.w = { t: {}, r: {}, pt: {}, f: {}, c: {}, ch: {}, at: {}, hl: {}, nd: [], off: false, last: S.el, from: S.el });
   const watching = () => WATCH && S && S.phase === 'work';
   let lastAct = Date.now(), waited = false, choosing = false, tipAt = -99, paused = 0;
@@ -385,17 +385,19 @@
     w.c[n] = x;
   }
   function watchPart() { if (watching()) { W().last = S.el; waited = false; } }
-  function watchHl() {
-    if (SK === 'L') { // Listening: đếm cụm (1 lần tô = 1 cụm) trong câu hỏi của Part đang xem
-      if (!S || S.phase !== 'work') return; const k = new Set($$(`#qs .part[data-p="${cur}"] mark.uhl`).map(m => m.dataset.g)).size, w = W(), h = w.hc || (w.hc = {});
-      h[cur] = Math.max(h[cur] || 0, k); save();
-      if (k > (PARTS[cur].n === 3 ? 10 : 5) && !w.nd.some(x => x[0] === 'hlL' && x[2] === cur)) nudge('hlL', { k, p: PARTS[cur].n }, false, cur, true);
-      return;
-    }
-    if (!watching()) return; const box = $(`#ps .part[data-p="${cur}"]`); if (!box) return;
-    const pc = Math.round($$('mark.uhl', box).reduce((a, m) => a + m.textContent.length, 0) / Math.max(1, box.textContent.length) * 100), w = W();
-    w.hl[cur] = Math.max(w.hl[cur] || 0, pc); save();
-    if (pc > HL_MAX && !w.nd.some(x => x[0] === 'hl' && x[2] === cur)) nudge('hl', null, false, cur, true);
+  const HL_CUM = p => SK === 'R' || p.n === 3 ? 10 : 5; // quá số cụm này ở ĐỀ BÀI của 1 Passage / Part thì nhắc (cô 28/12: các em hay tô nhiều ở đề, không phải ở bài đọc)
+  function watchHl() { // 1 lần tô = 1 cụm
+    if (!S || S.phase !== 'work') return;
+    const w = W(), h = w.hc || (w.hc = {}), k = new Set($$(`#qs .part[data-p="${cur}"] mark.uhl`).map(m => m.dataset.g)).size, more = k > (h[cur] || 0);
+    h[cur] = Math.max(h[cur] || 0, k);
+    const box = $(`#ps .part[data-p="${cur}"]`); // bài đọc: chỉ ghi % cho báo cáo, không nhắc
+    if (box) w.hl[cur] = Math.max(w.hl[cur] || 0, Math.round($$('mark.uhl', box).reduce((a, m) => a + m.textContent.length, 0) / Math.max(1, box.textContent.length) * 100));
+    save(); const kind = SK === 'R' ? 'hl' : 'hlL';
+    if (more && k > HL_CUM(PARTS[cur]) && !w.nd.some(x => x[0] === kind && x[2] === cur)) nudge(kind, null, false, cur, true);
+  }
+  function hlCum() {
+    const h = S.w && S.w.hc || {}, L = Object.keys(h).filter(i => h[i]).map(i => `${SK === 'R' ? 'Passage' : 'Part'} ${PARTS[i].n}: ${h[i]} cụm`);
+    return L.length ? ['Highlight ở đề bài: ' + L.join(' · ')] : [];
   }
   function watchTick() {
     if (WATCH && watching()) { const w = W(); w.pt[cur] = (w.pt[cur] || 0) + 1; }
@@ -407,18 +409,17 @@
     if (S.el >= 300 && S.el < 600 && S.el - tipAt > 30 && !w.nd.some(x => x[0] === 'focus') && FOCUS.when()) nudge('focus', null, true);
     const left = PARTS[cur].qs.filter(n => !answered(n)).length, s = S.el - w.last;
     if (!left) { if (s >= 4) nudge('done', null, true); return; }
-    if (FULL && w.pt[cur] >= 1200 && PARTS[cur + 1] && !w.nd.some(x => x[0] === 'pace' && x[2] === cur)) { nudge('pace', { p: PARTS[cur].n, nx: PARTS[cur + 1].n }); return; }
+    if (FULL && PACE[cur] && w.pt[cur] >= PACE[cur] && !w.nd.some(x => x[0] === 'pace' + (cur + 1))) { nudge('pace' + (cur + 1)); return; }
     if (s >= 4 && s < 60 && !w.nd.some(x => x[0] === 'half') && QS.filter(answered).length * 2 >= QS.length) nudge('half', null, true);
     if (waited || w.r[cur] == null) return; // đang đọc bài lần đầu: không nhắc
     const idle = (Date.now() - lastAct) / 1000;
     if (s >= T_STUCK) waited = nudge('stuck', { q: curQ && INFO[curQ] && INFO[curQ].part === cur && !answered(curQ) ? qLab(curQ) : 'này' });
     else if (s >= T_IDLE && idle >= T_IDLE) waited = nudge('idle');
   }
-  // nhắc bấm Focus: điện thoại không phóng to được (iPhone) thì thôi
-  const FOCUS = { act: ['⛶ Focus', () => $('#focusBtn').click()], when: () => !document.body.classList.contains('focus') && (innerWidth > 820 || !!document.documentElement.requestFullscreen) };
+  const FOCUS = COACH.FOCUS;
   function watchPartEnd(i) { // Listening: vừa hết audio của Part i
-    if (!coaching()) return; const k = PARTS[i].qs.filter(n => !answered(n)).length, nx = FULL && PARTS[i + 1];
-    nudge(nx ? (k ? 'gaps' : 'full') : (k ? 'endgap' : 'end'), { p: PARTS[i].n, nx: nx && nx.n, k }, true, i);
+    if (!coaching()) return; const k = PARTS[i].qs.filter(n => !answered(n)).length, last = !(FULL && PARTS[i + 1]);
+    if (k) nudge('gaps', null, true, i); else if (last) nudge('end', null, true, i); // đủ câu mà còn Part sau: im
   }
   // free = lời khen / nhắc cuối Part: không tính vào giới hạn, mỗi loại 1 lần mỗi Part, không có nút tắt. true = đã hiện
   // must = nhắc tô nhiều: hiện ngay lúc em đang tô, không chờ 60 giây / không vướng giới hạn 3 lần
@@ -438,7 +439,7 @@
   function watchHello() {
     if (S.phase !== 'work' || S.hi || S.el > 5) return; S.hi = 1; save();
     const H = COACH.HI, on = coaching(); // từng dòng một, ở trên cùng
-    COACH.tour([[(on ? H.coach : H.real) + (WATCH ? ' ' + H.time : ''), 'hi']].concat(on ? [[COACH.line('focus'), 'focus', FOCUS]] : [], [[H.flag, 'flag']]));
+    COACH.tour([[on ? H.coach : H.real, 'hi']].concat(on ? [[COACH.line('focus'), 'focus', FOCUS]] : [], [[H.flag, 'flag']]));
   }
   // --- báo cáo
   const qLab = n => INFO[n] && INFO[n].kind === 'two' ? `${INFO[n].base}–${INFO[n].base + 1}` : String(n);
@@ -458,14 +459,14 @@
     return ['Chế độ: ' + (FULL ? COACH.MODES[S.md] || COACH.MODES.real : 'Luyện 1 phần (có nhắc)')].concat(on ? ['Lời nhắc: ' + (a.length ? a.map(x => `${COACH.NAMES[x[0]] || x[0]} (phút ${Math.floor(x[1] / 60)})`).join(', ') : 'không có') + (w.off ? ' · em đã tắt nhắc' : '')] : [], S.cf ? [`Bấm Ctrl + F để tìm chữ: ${S.cf} lần (web đã chặn)`] : []);
   }
   function watchTeacher() {
-    const x = wSum(); if (!x) { const h = SK === 'L' && S.w && S.w.hc || {}, H = Object.keys(h).filter(i => h[i]).map(i => `Part ${PARTS[i].n}: ${h[i]} cụm`); return [{ label: '📊 Quá trình làm bài', text: (H.length ? ['Highlight nhiều nhất: ' + H.join(' · ')] : []).concat(nudgeLines()).join('\n') }]; } const w = x.w, L = [], mk = n => wOk(n) ? '✓' : '✗';
+    const x = wSum(); if (!x) return [{ label: '📊 Quá trình làm bài', text: hlCum().concat(nudgeLines()).join('\n') }]; const w = x.w, L = [], mk = n => wOk(n) ? '✓' : '✗';
     L.push(PARTS.map((p, i) => `Passage ${p.n}: ${MT.fmt(w.pt[i] || 0)}${w.r[i] != null ? ` (đọc trước câu đầu ${MT.fmt(w.r[i])})` : ' (chưa trả lời câu nào)'}`).join('\n'));
     if (x.slow.length) L.push('Câu lâu nhất: ' + x.slow.map(n => `${qLab(n)} (${MT.fmt(w.t[n])} ${mk(n)})`).join(', '));
     if (x.over.length) L.push(`Trên 2 phút: ${x.over.length} câu, sai ${x.over.filter(n => !wOk(n)).length}`);
     if (x.chg.length) L.push('Đổi đáp án: ' + x.chg.slice(0, 8).map(n => `${qLab(n)} (${w.ch[n]} lần ${mk(n)})`).join(', ') + ` · đúng → sai ${x.rw.length}, sai → đúng ${x.wr.length}`);
     if ((S.r1.fl || []).length) L.push('Còn gắn cờ khi nộp: ' + S.r1.fl.map(n => `${qLab(n)} ${mk(n)}`).join(', '));
     if (MODE === 'full' && x.late.length) L.push(`5 phút cuối: điền / sửa ${x.late.length} câu, sai ${x.late.filter(n => !wOk(n)).length}`);
-    L.push(`Highlight nhiều nhất: ${x.hl}% bài đọc`);
+    L.push(...hlCum(), `Highlight ở bài đọc: nhiều nhất ${x.hl}%`);
     L.push(...nudgeLines());
     if (w.from > 5) L.push(`(Chỉ ghi được từ phút ${Math.floor(w.from / 60)}: em bắt đầu bài trước khi có chức năng này.)`);
     return [{ label: '📊 Quá trình làm bài', text: L.join('\n') }];
@@ -748,8 +749,7 @@
     const find = mod || k === 'f3', quick = !typing && !e.ctrlKey && !e.metaKey && !e.altKey && (k === '/' || k === "'");
     if (!find && !quick) return;
     e.preventDefault(); if (!find || e.repeat || choosing) return;
-    if (S.phase === 'work') { S.cf = (S.cf || 0) + 1; save(); }
-    COACH.tip(COACH.line('find'), 'find');
+    if (S.phase === 'work') { S.cf = (S.cf || 0) + 1; save(); } // chặn im lặng, chỉ đếm cho báo cáo (cô 28/12)
   }, true);
   document.addEventListener('keydown', e => {
     if (e.key === ' ' && au && !$('.modal') && !/INPUT|SELECT|TEXTAREA|BUTTON/.test(document.activeElement.tagName)) { e.preventDefault(); $('#pp').click(); }

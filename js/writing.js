@@ -63,19 +63,21 @@
   function nudge(kind, v, free) {
     if (S.phase !== 'work' || S.md !== 'coach' || S.off || $('.modal')) return; const nd = S.nd || (S.nd = []), bad = nd.filter(x => !x[3]);
     if (free ? nd.some(x => x[0] === kind && x[2] === S.cur) : bad.length >= 5 || bad.filter(x => x[0] === kind).length >= 2 || S.el - tipAt < 60) return;
-    nd.push([kind, S.el, S.cur, free ? 1 : 0]); tipAt = S.el; save(); COACH.tip(COACH.line(kind, v), kind, free ? null : { off: () => { S.off = true; save(); } });
+    nd.push([kind, S.el, S.cur, free ? 1 : 0]); if (kind !== 'focus') tipAt = S.el; save(); COACH.tip(COACH.line(kind, v), kind, kind === 'focus' ? COACH.FOCUS : free && !/^m\d/.test(kind) ? null : { off: () => { S.off = true; save(); } });
   }
   function coachTick() {
     S.tt = S.tt || [0, 0]; S.tt[S.cur]++; quiet++;
-    if (S.el === LIMIT - 300) nudge('wend', null, true);
-    else if (S.cur === 0 && S.tt[0] >= 1200 && words(S.t[1]) < 50 && !(S.nd || []).some(x => x[0] === 'wt1')) nudge('wt1');
-    else if (quiet === 150 && S.el < LIMIT - 300) nudge(S.cur ? 'w2' : 'w1');
+    const nd = S.nd || [], m = COACH.WT.find(x => x[1] === S.cur && S.el >= x[0] * 60 && S.el < x[0] * 60 + 60 && !nd.some(y => y[0] === 'm' + x[0]));
+    if (m) nudge('m' + m[0], null, true);
+    else if (S.el >= 300 && S.el < 400 && S.el - tipAt > 30 && !nd.some(x => x[0] === 'focus') && COACH.FOCUS.when()) nudge('focus', null, true);
+    else if (quiet === 150) nudge(S.cur ? 'w2' : 'w1');
   }
+  COACH.focusBtn(() => { if (S.phase === 'work') ta.focus(); });
   async function pickMode() {
     COACH.bar(S.phase === 'work' && S.md === 'coach', S.off);
     if (S.phase !== 'work' || S.md) return;
     if (S.startedAt) { S.md = 'real'; save(); return; }
-    S.md = await COACH.choose(); save(); COACH.bar(S.md === 'coach'); COACH.tour([[COACH.HI[S.md], 'hi']]); ta.focus();
+    S.md = await COACH.choose(); save(); COACH.bar(S.md === 'coach'); COACH.tour([[COACH.HI[S.md], 'hi']].concat(S.md === 'coach' ? [[COACH.line('focus'), 'focus', COACH.FOCUS]] : [])); ta.focus();
   }
   ta.addEventListener('input', () => {
     if (S.phase === 'done') return;
