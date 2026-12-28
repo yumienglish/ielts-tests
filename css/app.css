@@ -316,3 +316,9 @@ body.lobby{background:#f4f3fb radial-gradient(#dcdaf0 1.1px,transparent 1.3px) 0
 .lobby .cell:focus-visible,.lobby .fu:focus-visible,.lobby .pn:focus-visible{outline:2.5px solid var(--c);outline-offset:2px}
 .lobby .lhd h1 i{background:#5a4fb0;color:#fff;box-shadow:none}.lobby .lhd h1 span{color:#5a4fb0}.lobby .tabs button.on{background:#5a4fb0}
 .drawn .desk path{animation:none}
+/* nút nhắc bài (js/push.js) */
+.rem{display:inline-flex;align-items:center;gap:.4rem;margin-top:.5rem;font:inherit;font-size:.9rem;color:#453c8d;background:#f1effb;border:1px solid #d9d5f0;border-radius:10px;padding:.42rem .8rem;cursor:pointer;min-height:40px}
+.hero .cont + .rem{margin-left:.5rem}.rem:hover{background:#e6e2f7}.rem.on{color:#1f6b45;background:#e8f5ee;border-color:#b9dfca}.rem .ic{width:18px;height:18px}
+.remd>div{padding:1.3rem 1.4rem}.remd{border:0;border-radius:18px;padding:0;width:min(430px,calc(100vw - 2rem));color:#2b2f55;font-size:1rem;line-height:1.5;box-shadow:0 18px 50px rgba(40,30,90,.3)}
+.remd::backdrop{background:rgba(35,30,70,.45)}.remd h3{margin:0 0 .5rem;font-size:1.25rem}.remd p{margin:0 0 .9rem}.remd ol{margin:0 0 .7rem;padding-left:1.3rem}.remd li{margin:.3rem 0}
+.remd .vi{font-style:italic;color:#6a6d8c;font-size:.92rem}.remd .er{color:#b4381f;font-weight:700}.remd .btn{margin:0 .5rem .3rem 0}

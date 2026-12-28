@@ -100,7 +100,7 @@
     let cont = null;
     cat.some(t => ['L', 'R'].some(s => { if (!t[s]) return false; const st = status(t.id, s, 'full'); if (st.k === 'work' || st.k === 'fix') { cont = { t, s, st }; return true; } return false; }));
     $('#hero').innerHTML = `<div class="ht"><h2>Hi${nm ? ', ' + MT.esc(nm) : ''}!</h2>${cont ? '' : '<p>Pick a book and start.</p>'}
-      ${cont ? `<a class="cont" href="test.html?t=${cont.t.id}&s=${cont.s}&m=full">▶ ${cont.st.btn}: Cam ${cont.t.book} Test ${cont.t.test} ${cont.s === 'L' ? 'Listening' : 'Reading'}</a>` : ''}</div>
+      ${cont ? `<a class="cont" href="test.html?t=${cont.t.id}&s=${cont.s}&m=full">▶ ${cont.st.btn}: Cam ${cont.t.book} Test ${cont.t.test} ${cont.s === 'L' ? 'Listening' : 'Reading'}</a>` : ''}${window.PUSH ? PUSH.btn() : ''}</div>
       ${svg('248 108', DESK, 'desk')}
       <div class="hs"><div><b>${done}<small>/${total}</small></b><span>full tests done</span></div><div><b>${best('L')}</b><span>best Listening</span></div><div><b>${best('R')}</b><span>best Reading</span></div></div>`;
   }
@@ -148,7 +148,7 @@
   async function boot() {
     const YA = MT.YA();
     if (YA && !YA.me()) await YA.require(MT.YA_OPTS);
-    who(); render();
+    who(); render(); if (window.PUSH) PUSH.check();
   }
   window.addEventListener('pageshow', () => render()); // back from a test → fresh status
   boot().then(() => setTimeout(() => document.body.classList.add('drawn'), 1800)); // nét vẽ chỉ chạy 1 lần lúc mở trang
