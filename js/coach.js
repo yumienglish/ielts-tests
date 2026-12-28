@@ -11,7 +11,7 @@ window.COACH = (function () {
     hl: ['🖍 Bài sắp thành tranh tô màu rồi!', '🌈 Tô ít thôi em ơi! Tập trung đọc thôi.', '🔑 Từ nào cũng là từ khóa thế?'],
     chg: ['🎢 Tìm đúng dẫn chứng chưa?', '🪙 Chú ý bẫy nhá!'],
     // — Reading full: Passage 1 quá 15 phút · Passage 2 quá 25 phút
-    pace1: ['⏰ Passage 1 có đọc mấy đâu mà làm lâu thế!'],
+    pace1: ['⏰ Passage 1 hết giờ rồi, qua bài 2 thôi em!'],
     pace2: ['🚌 Chốt nhanh còn qua bài tiếp theo em ơi'],
     half: ['🏃 Hít thở sâu làm tiếp nha!'],
     done: ['🏁 Còn gì cần check lại ko em?'],
