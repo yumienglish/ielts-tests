@@ -61,15 +61,16 @@
       <div class="pcs"><span class="pcl">60 min · 150 + 250 words · your teacher marks it</span></div>
       <a class="go ${k}" href="${href}">${done ? 'Review' : work ? 'Continue' : 'Start test'} <span>→</span></a>${done ? `<a class="wagain" href="${href}&again=1">🔄 Do it again</a>` : ''}</div></article>`;
   }
-  /* 🧠 cụm từ Core (cô 27/12, bản chơi thử): chỉ tester thấy thẻ; mở cho học sinh = đổi DRILL_ALL thành true */
-  const DRILL_ALL = false, isTester = () => { const m = MT.YA() && MT.YA().me(); return !!m && String(m.user).toLowerCase() === 'thedukeofgamers'; };
-  const dCard = () => { if (!DRILL_ALL && !isTester()) return ''; const s = MT.get('ielts-drill-c5') || {}, n = Object.values(s.ph || {}).filter(x => x.lv).length;
-    return `<article class="tc bW"><a class="cov" href="drill.html?c=5"><span class="bk">Task 2 · Core 5${DRILL_ALL ? '' : ' · 🔒 TEST ONLY'}</span><b>Phrase Drill</b><span class="sk">🧠 Education · 24 phrases</span></a>
+  /* 🧠 cụm từ Core (cô 27/12): cô 28/12 mở cho IE701. Mở thêm lớp = thêm mã lớp vào DRILL_CLASSES */
+  const DRILL_CLASSES = ['IE701'], isTester = () => { const m = MT.YA() && MT.YA().me(); return !!m && String(m.user).toLowerCase() === 'thedukeofgamers'; };
+  const inCls = list => { const m = MT.YA() && MT.YA().me(); return isTester() || (!!m && list.includes(String(m.cls || '').toUpperCase().replace(/[^A-Z0-9]/g, ''))); };
+  const dCard = () => { if (!inCls(DRILL_CLASSES)) return ''; const s = MT.get('ielts-drill-c5') || {}, n = Object.values(s.ph || {}).filter(x => x.lv).length;
+    return `<article class="tc bW"><a class="cov" href="drill.html?c=5"><span class="bk">Task 2 · Core 5</span><b>Phrase Drill</b><span class="sk">🧠 Education · 24 phrases</span></a>
       <div class="tb2"><div class="row"><span class="badge ${n ? 'work' : 'new'}">${n ? `${n}/24 learned` : 'New'}</span></div><div class="pcs"><span class="pcl">10 min a day · review after 1, 3 and 7 days</span></div>
       <a class="go ${n ? 'work' : 'new'}" href="drill.html?c=5">${n ? 'Continue' : 'Start'} <span>→</span></a></div></article>`; };
   /* 🎤 Speaking (cô 28/12): 15 đề Forecast + Core cho lớp sắp thi. Mở thêm lớp = thêm mã lớp vào SPEAK_CLASSES */
   const SPEAK_CLASSES = ['IE701', 'IE603'];
-  const canSpeak = () => { const m = MT.YA() && MT.YA().me(); return isTester() || (!!m && SPEAK_CLASSES.includes(String(m.cls || '').toUpperCase().replace(/[^A-Z0-9]/g, ''))); };
+  const canSpeak = () => inCls(SPEAK_CLASSES);
   function sCard(t) {
     const st = state(t.id, 'S', 'full'), k = !st ? 'new' : st.phase === 'done' ? 'done' : st.startedAt ? 'work' : 'new', href = `speaking.html?t=${t.id}`;
     const pc = [1, 2, 3].map(p => { const q = state(t.id, 'S', 'p' + p), d = q && q.phase === 'review'; return `<a class="pc ${d ? 'done' : 'new'}" href="${href}&m=p${p}">${d ? '✓ ' : ''}Part ${p}</a>`; }).join('');
