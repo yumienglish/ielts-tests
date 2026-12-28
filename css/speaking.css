@@ -1,0 +1,36 @@
+/* IELTS Mock Tests – Speaking page (on top of test.css theme) */
+body.sk{background:linear-gradient(160deg,#eef2ff,#f7f9ff 55%,#fff6ee);height:auto;min-height:100dvh;overflow:auto}
+[hidden]{display:none!important}
+.sbar{display:flex;flex-direction:column;align-items:center;gap:.2rem;padding:.7rem 1rem 0}
+.stp{display:flex;gap:.4rem;flex-wrap:wrap;justify-content:center}
+.stp span{background:#fff;color:var(--soft);font-weight:700;border-radius:999px;padding:.3rem 1rem;box-shadow:0 1px 4px #5567d826;font-size:.92rem}
+.stp .on{background:linear-gradient(135deg,#5567d8,#7b5cf0);color:#fff}.stp .ok{color:var(--ok)}
+.sarea{flex:1;display:flex;justify-content:center;align-items:flex-start;padding:1rem .8rem 2rem}
+.scard{background:#fff;border:1px solid #e6ebfa;border-radius:20px;box-shadow:0 6px 24px rgba(60,70,140,.1);width:100%;max-width:760px;padding:1.6rem 1.6rem 1.4rem;text-align:center;line-height:1.55}
+.scard h2{margin:0 0 .5rem;color:var(--accink);font-size:1.45rem}.scard p{margin:.4rem 0}
+.sk .soft{color:var(--soft);font-size:.92rem}
+.who2{font-weight:800;color:var(--soft);font-size:.9rem;min-height:1.4rem}
+.sq{font-size:1.4rem;font-weight:700;margin:.5rem 0 1rem!important;min-height:3.9rem;display:flex;align-items:center;justify-content:center}
+.mic{--lv:0;width:8rem;height:8rem;border-radius:50%;margin:.4rem auto .7rem;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#eef1ff;color:var(--accink);font-weight:800;font-variant-numeric:tabular-nums;font-size:1.25rem}
+.mic i{font-style:normal;font-size:2.1rem;line-height:1.15}
+.mic.rec{background:#ffe9ec;color:#b3261e;box-shadow:0 0 0 calc(var(--lv)*1.6rem) rgba(230,70,90,.16)}
+.mic.prep{background:#fff4dc;color:#8a5a00}.mic.low{color:#b3261e}
+.sbt{display:flex;gap:.6rem;justify-content:center;flex-wrap:wrap;margin-top:.9rem}
+.sk .btn{padding:.65em 1.3em;font-size:1rem}.sk .btn.big{font-size:1.12rem;padding:.75em 1.8em}
+.btn.green{background:linear-gradient(135deg,#17976f,#0e7f57)}
+.cue{border:2px solid var(--ink);border-radius:6px;text-align:left;padding:.7rem 1.1rem;margin:.6rem 0}
+.cue b{display:block;font-size:1.12rem}.cue ul{margin:.3rem 0 0;padding-left:1.2rem}
+.notes{width:100%;min-height:6.5rem;border:1px solid var(--line2);border-radius:12px;padding:.7rem .9rem;font:inherit;color:var(--ink);background:#fffdf5;resize:vertical}
+.hintb{text-align:left;background:#f3f0ff;border:1px solid #ddd5ff;border-radius:12px;padding:.7rem 1rem;margin:.9rem 0 0}
+.hintb b{color:#5b3fc4}.hintb ul{margin:.2rem 0 0;padding-left:1.2rem}
+.rv{text-align:left;margin-top:1rem}.rv h3{margin:1.2rem 0 .4rem;color:var(--accink)}
+.ra{border-top:1px solid var(--line);padding:.6rem 0;display:grid;grid-template-columns:auto 1fr;gap:.2rem .7rem;align-items:start}
+.ra>button{border:0;border-radius:50%;width:2.5rem;height:2.5rem;background:#e3e8ff;color:var(--accink);font-weight:800}
+.ra>button.on{background:var(--acc);color:#fff}.ra>button:disabled{opacity:.4}
+.ra p{margin:0}.ra .hintb{grid-column:1/-1;margin:.3rem 0 0}
+.ra details{grid-column:2}.ra summary{cursor:pointer;color:#5b3fc4;font-weight:700;font-size:.92rem}
+.warn{color:#b3261e;font-weight:700}
+.done2{background:var(--okbg);color:var(--ok);border-radius:12px;padding:.7rem 1rem;font-weight:700}
+.done2.wait{background:#fff4dc;color:#8a5a00}
+.stoast{position:fixed;left:50%;top:1rem;transform:translateX(-50%);background:#26314f;color:#fff;padding:.6rem 1.1rem;border-radius:10px;z-index:120;box-shadow:0 6px 20px #0003;max-width:92vw}
+@media (max-width:560px){.eh h1{font-size:1rem}.scard{padding:1.1rem .9rem}.sq{font-size:1.2rem}.stp span{padding:.25rem .7rem;font-size:.82rem}}

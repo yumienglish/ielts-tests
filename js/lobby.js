@@ -14,7 +14,7 @@
     return `<a class="chip${main ? ' pri' : ''} ${cls}" href="${href}">${label}${sub ? ` <small>${sub}</small>` : ''}</a>`;
   }
   // ── tests grid (Engnovate-like cards)
-  let skill = ({ R: 'R', W: 'W' })[localStorage.getItem('ielts-mt-skill')] || 'L', book = localStorage.getItem('ielts-mt-book') || 'all';
+  let skill = ({ R: 'R', W: 'W', S: 'S' })[localStorage.getItem('ielts-mt-skill')] || 'L', book = localStorage.getItem('ielts-mt-book') || 'all';
   const META = { L: '4 parts · 40 questions · ~30 min', R: '3 passages · 40 questions · 60 min' };
   function status(id, s, m) {
     const st = state(id, s, m);
@@ -48,8 +48,22 @@
     return `<article class="tc bW"><a class="cov" href="drill.html?c=5"><span class="bk">Task 2 · Core 5${DRILL_ALL ? '' : ' · 🔒 TEST ONLY'}</span><b>Phrase Drill</b><span class="sk">🧠 Education · 24 phrases</span></a>
       <div class="tb2"><div class="row"><span class="badge ${n ? 'work' : 'new'}">${n ? `${n}/24 learned` : 'New'}</span></div><div class="pcs"><span class="pcl">10 min a day · review after 1, 3 and 7 days</span></div>
       <a class="go ${n ? 'work' : 'new'}" href="drill.html?c=5">${n ? 'Continue' : 'Start'} <span>→</span></a></div></article>`; };
-  const SEG = () => `<div class="seg" id="skill">${['L', 'R', 'W'].map(k => `<button type="button" data-k="${k}" class="${skill === k ? 'on' : ''}">${{ L: '🎧 Listening', R: '📖 Reading', W: '✍️ Writing' }[k]}</button>`).join('')}</div>`;
+  /* 🎤 Speaking (cô 28/12): 15 đề Forecast + Core cho lớp sắp thi. Mở thêm lớp = thêm mã lớp vào SPEAK_CLASSES */
+  const SPEAK_CLASSES = ['IE701', 'IE603'];
+  const canSpeak = () => { const m = MT.YA() && MT.YA().me(); return isTester() || (!!m && SPEAK_CLASSES.includes(String(m.cls || '').toUpperCase().replace(/[^A-Z0-9]/g, ''))); };
+  function sCard(t) {
+    const st = state(t.id, 'S', 'full'), k = !st ? 'new' : st.phase === 'done' ? 'done' : st.startedAt ? 'work' : 'new', href = `speaking.html?t=${t.id}`;
+    const pc = [1, 2, 3].map(p => { const q = state(t.id, 'S', 'p' + p), d = q && q.phase === 'review'; return `<a class="pc ${d ? 'done' : 'new'}" href="${href}&m=p${p}">${d ? '✓ ' : ''}Part ${p}</a>`; }).join('');
+    return `<article class="tc bS"><a class="cov" href="${href}"><span class="bk">Forecast Q1 2027</span><b>Test ${t.n}</b><span class="sk">🎤 Speaking</span></a>
+      <div class="tb2"><div class="row"><span class="badge ${k}">${{ new: 'New', work: 'In progress', done: '✓ Submitted' }[k]}</span></div>
+      <div class="pcs"><span class="pcl">Practise:</span>${pc}</div>
+      <a class="go ${k}" href="${href}">${{ new: 'Start test', work: 'Continue', done: 'Review' }[k]} <span>→</span></a></div></article>`;
+  }
+  const SEG = () => `<div class="seg" id="skill">${['L', 'R', 'W'].concat(canSpeak() ? ['S'] : []).map(k => `<button type="button" data-k="${k}" class="${skill === k ? 'on' : ''}">${{ L: '🎧 Listening', R: '📖 Reading', W: '✍️ Writing', S: '🎤 Speaking' }[k]}</button>`).join('')}</div>`;
   function testsView() {
+    if (skill === 'S' && !canSpeak()) skill = 'L';
+    if (skill === 'S') return `<div class="tool">${SEG()}</div><div class="grid">${(window.SPEAKING || []).map(sCard).join('')}</div>
+      <p class="note how">Full test = Part 1, 2 and 3 (11–14 minutes). Your recording goes to your teacher. Part 1 / 2 / 3 = practise one part on your own device.</p>`;
     if (skill === 'W') return `<div class="tool">${SEG()}</div><div class="grid">${(window.WRITING || []).map(wCard).join('') + dCard() || '<p class="empty">No writing tests yet.</p>'}</div>
       <p class="note how">Writing = 60 minutes: Task 1 (150+ words) and Task 2 (250+ words). Your teacher marks it and sends you feedback. You can do it again any time.</p>`;
     const cat = window.CATALOG || [];
