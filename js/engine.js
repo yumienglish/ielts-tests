@@ -118,6 +118,7 @@
   }
 
   function buildAll() {
+    COACH.bar(coaching(), S.w && S.w.off);
     const main = $('#main'), two = SK === 'R' || marked();
     document.body.classList.toggle('done', S.phase === 'done'); document.body.classList.toggle('retry', S.phase === 'retry');
     main.className = 'main' + (two ? ' two' : '');
@@ -385,10 +386,16 @@
   }
   function watchPart() { if (watching()) { W().last = S.el; waited = false; } }
   function watchHl() {
+    if (SK === 'L') { // Listening: đếm cụm (1 lần tô = 1 cụm) trong câu hỏi của Part đang xem
+      if (!S || S.phase !== 'work') return; const k = new Set($$(`#qs .part[data-p="${cur}"] mark.uhl`).map(m => m.dataset.g)).size, w = W(), h = w.hc || (w.hc = {});
+      h[cur] = Math.max(h[cur] || 0, k); save();
+      if (k > (PARTS[cur].n === 3 ? 10 : 5) && !w.nd.some(x => x[0] === 'hlL' && x[2] === cur)) nudge('hlL', { k, p: PARTS[cur].n }, false, cur, true);
+      return;
+    }
     if (!watching()) return; const box = $(`#ps .part[data-p="${cur}"]`); if (!box) return;
     const pc = Math.round($$('mark.uhl', box).reduce((a, m) => a + m.textContent.length, 0) / Math.max(1, box.textContent.length) * 100), w = W();
     w.hl[cur] = Math.max(w.hl[cur] || 0, pc); save();
-    if (pc > HL_MAX && !w.nd.some(x => x[0] === 'hl' && x[2] === cur)) nudge('hl');
+    if (pc > HL_MAX && !w.nd.some(x => x[0] === 'hl' && x[2] === cur)) nudge('hl', null, false, cur, true);
   }
   function watchTick() {
     if (WATCH && watching()) { const w = W(); w.pt[cur] = (w.pt[cur] || 0) + 1; }
@@ -397,6 +404,7 @@
       const stop = au && au.paused && !au.ended && au.currentTime > 1 && (!au.duration || au.currentTime < au.duration - 1);
       paused = stop ? paused + 1 : 0; if (paused === 45) nudge('pause'); return;
     }
+    if (S.el >= 300 && S.el < 600 && S.el - tipAt > 30 && !w.nd.some(x => x[0] === 'focus') && FOCUS.when()) nudge('focus', null, true);
     const left = PARTS[cur].qs.filter(n => !answered(n)).length, s = S.el - w.last;
     if (!left) { if (s >= 4) nudge('done', null, true); return; }
     if (FULL && w.pt[cur] >= 1200 && PARTS[cur + 1] && !w.nd.some(x => x[0] === 'pace' && x[2] === cur)) { nudge('pace', { p: PARTS[cur].n, nx: PARTS[cur + 1].n }); return; }
@@ -406,27 +414,31 @@
     if (s >= T_STUCK) waited = nudge('stuck', { q: curQ && INFO[curQ] && INFO[curQ].part === cur && !answered(curQ) ? qLab(curQ) : 'này' });
     else if (s >= T_IDLE && idle >= T_IDLE) waited = nudge('idle');
   }
+  // nhắc bấm Focus: điện thoại không phóng to được (iPhone) thì thôi
+  const FOCUS = { act: ['⛶ Focus', () => $('#focusBtn').click()], when: () => !document.body.classList.contains('focus') && (innerWidth > 820 || !!document.documentElement.requestFullscreen) };
   function watchPartEnd(i) { // Listening: vừa hết audio của Part i
     if (!coaching()) return; const k = PARTS[i].qs.filter(n => !answered(n)).length, nx = FULL && PARTS[i + 1];
     nudge(nx ? (k ? 'gaps' : 'full') : (k ? 'endgap' : 'end'), { p: PARTS[i].n, nx: nx && nx.n, k }, true, i);
   }
   // free = lời khen / nhắc cuối Part: không tính vào giới hạn, mỗi loại 1 lần mỗi Part, không có nút tắt. true = đã hiện
-  function nudge(kind, v, free, part) {
+  // must = nhắc tô nhiều: hiện ngay lúc em đang tô, không chờ 60 giây / không vướng giới hạn 3 lần
+  function nudge(kind, v, free, part, must) {
     if (!coaching()) return false; const w = W(), p = part == null ? cur : part, mine = w.nd.filter(x => x[2] === p);
     if (w.off || $('.modal')) return false;
     if (free) { if (mine.some(x => x[0] === kind)) return false; }
-    else { const bad = mine.filter(x => !x[3]); if (bad.length >= ND_MAX || bad.filter(x => x[0] === kind).length >= 2 || S.el - tipAt < ND_GAP) return false; }
-    w.nd.push([kind, S.el, p, free ? 1 : 0]); tipAt = S.el; save();
-    COACH.tip(COACH.line(kind, v), kind, free ? null : () => { W().off = true; save(); }); return true;
+    else if (!must) { const bad = mine.filter(x => !x[3]); if (bad.length >= ND_MAX || bad.filter(x => x[0] === kind).length >= 2 || S.el - tipAt < ND_GAP) return false; }
+    w.nd.push([kind, S.el, p, free ? 1 : 0]); if (kind !== 'focus') tipAt = S.el; save();
+    COACH.tip(COACH.line(kind, v), kind, kind === 'focus' ? FOCUS : free ? null : { off: () => { W().off = true; save(); } }); return true;
   }
   async function pickMode() { // full test mới mở: chọn chế độ rồi đồng hồ mới chạy. Bài làm dở từ trước khi có chức năng này = không nhắc
     if (!FULL || S.phase !== 'work' || S.md) return;
     if (S.el > 5 || S.started) { S.md = 'real'; save(); return; }
-    choosing = true; S.md = await COACH.choose(); choosing = false; lastAct = Date.now(); save();
+    choosing = true; S.md = await COACH.choose(); choosing = false; lastAct = Date.now(); save(); COACH.bar(coaching());
   }
   function watchHello() {
     if (S.phase !== 'work' || S.hi || S.el > 5) return; S.hi = 1; save();
-    COACH.tip(COACH.HI[FULL ? S.md : 'part'] + (WATCH ? '<br>👀 Web ghi lại thời gian từng câu để em và cô xem.' : '') + '<br>🚩 Câu khó: bấm vào ô số câu để gắn cờ, cuối giờ quay lại.', 'hi');
+    const H = COACH.HI, on = coaching(); // từng dòng một, ở trên cùng
+    COACH.tour([[(on ? H.coach : H.real) + (WATCH ? ' ' + H.time : ''), 'hi']].concat(on ? [[COACH.line('focus'), 'focus', FOCUS]] : [], [[H.flag, 'flag']]));
   }
   // --- báo cáo
   const qLab = n => INFO[n] && INFO[n].kind === 'two' ? `${INFO[n].base}–${INFO[n].base + 1}` : String(n);
@@ -446,7 +458,7 @@
     return ['Chế độ: ' + (FULL ? COACH.MODES[S.md] || COACH.MODES.real : 'Luyện 1 phần (có nhắc)')].concat(on ? ['Lời nhắc: ' + (a.length ? a.map(x => `${COACH.NAMES[x[0]] || x[0]} (phút ${Math.floor(x[1] / 60)})`).join(', ') : 'không có') + (w.off ? ' · em đã tắt nhắc' : '')] : [], S.cf ? [`Bấm Ctrl + F để tìm chữ: ${S.cf} lần (web đã chặn)`] : []);
   }
   function watchTeacher() {
-    const x = wSum(); if (!x) return [{ label: '📊 Quá trình làm bài', text: nudgeLines().join('\n') }]; const w = x.w, L = [], mk = n => wOk(n) ? '✓' : '✗';
+    const x = wSum(); if (!x) { const h = SK === 'L' && S.w && S.w.hc || {}, H = Object.keys(h).filter(i => h[i]).map(i => `Part ${PARTS[i].n}: ${h[i]} cụm`); return [{ label: '📊 Quá trình làm bài', text: (H.length ? ['Highlight nhiều nhất: ' + H.join(' · ')] : []).concat(nudgeLines()).join('\n') }]; } const w = x.w, L = [], mk = n => wOk(n) ? '✓' : '✗';
     L.push(PARTS.map((p, i) => `Passage ${p.n}: ${MT.fmt(w.pt[i] || 0)}${w.r[i] != null ? ` (đọc trước câu đầu ${MT.fmt(w.r[i])})` : ' (chưa trả lời câu nào)'}`).join('\n'));
     if (x.slow.length) L.push('Câu lâu nhất: ' + x.slow.map(n => `${qLab(n)} (${MT.fmt(w.t[n])} ${mk(n)})`).join(', '));
     if (x.over.length) L.push(`Trên 2 phút: ${x.over.length} câu, sai ${x.over.filter(n => !wOk(n)).length}`);
@@ -713,15 +725,17 @@
       getSelection().removeAllRanges(); hide();
     });
   }
+  let hlN = 0;
   function wrap(range) {
     const root = range.commonAncestorContainer.nodeType === 1 ? range.commonAncestorContainer : range.commonAncestorContainer.parentNode;
     const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => range.intersectsNode(n) && n.nodeValue.trim() && !n.parentNode.closest('button,.qn,.ans,.card,.dz,mark.uhl') ? 1 : 2 });
     const nodes = []; while (tw.nextNode()) nodes.push(tw.currentNode);
     if (!nodes.length && range.startContainer.nodeType === 3) nodes.push(range.startContainer);
+    const g = String(++hlN); // 1 lần tô = 1 cụm, dù cụm đó nằm trên nhiều thẻ
     nodes.forEach(n => {
       const s = n === range.startContainer ? range.startOffset : 0, e = n === range.endContainer ? range.endOffset : n.nodeValue.length;
       if (s >= e) return; let x = n; if (e < x.nodeValue.length) x.splitText(e); if (s > 0) x = x.splitText(s);
-      const m = document.createElement('mark'); m.className = 'uhl'; x.parentNode.insertBefore(m, x); m.appendChild(x);
+      const m = document.createElement('mark'); m.className = 'uhl'; m.dataset.g = g; x.parentNode.insertBefore(m, x); m.appendChild(x);
     });
   }
   function unwrap(m) { const p = m.parentNode; while (m.firstChild) p.insertBefore(m.firstChild, m); p.removeChild(m); p.normalize(); }

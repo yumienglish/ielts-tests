@@ -63,7 +63,7 @@
   function nudge(kind, v, free) {
     if (S.phase !== 'work' || S.md !== 'coach' || S.off || $('.modal')) return; const nd = S.nd || (S.nd = []), bad = nd.filter(x => !x[3]);
     if (free ? nd.some(x => x[0] === kind && x[2] === S.cur) : bad.length >= 5 || bad.filter(x => x[0] === kind).length >= 2 || S.el - tipAt < 60) return;
-    nd.push([kind, S.el, S.cur, free ? 1 : 0]); tipAt = S.el; save(); COACH.tip(COACH.line(kind, v), kind, free ? null : () => { S.off = true; save(); });
+    nd.push([kind, S.el, S.cur, free ? 1 : 0]); tipAt = S.el; save(); COACH.tip(COACH.line(kind, v), kind, free ? null : { off: () => { S.off = true; save(); } });
   }
   function coachTick() {
     S.tt = S.tt || [0, 0]; S.tt[S.cur]++; quiet++;
@@ -72,9 +72,10 @@
     else if (quiet === 150 && S.el < LIMIT - 300) nudge(S.cur ? 'w2' : 'w1');
   }
   async function pickMode() {
+    COACH.bar(S.phase === 'work' && S.md === 'coach', S.off);
     if (S.phase !== 'work' || S.md) return;
     if (S.startedAt) { S.md = 'real'; save(); return; }
-    S.md = await COACH.choose(); save(); COACH.tip(COACH.HI[S.md], 'hi'); ta.focus();
+    S.md = await COACH.choose(); save(); COACH.bar(S.md === 'coach'); COACH.tour([[COACH.HI[S.md], 'hi']]); ta.focus();
   }
   ta.addEventListener('input', () => {
     if (S.phase === 'done') return;
@@ -129,7 +130,7 @@
       [['Chưa, viết tiếp', 'ghost', null], ['Nộp bài', 'green', doSubmit]]);
   };
   function doSubmit() {
-    S.t[S.cur] = ta.value; S.phase = 'done'; S.at = Date.now(); save(); render(); send();
+    S.t[S.cur] = ta.value; S.phase = 'done'; S.at = Date.now(); save(); COACH.bar(false); render(); send();
   }
   /* ---------- do it again (cô 27/12): giữ bài cũ để sửa, hoặc viết lại từ đầu; bài đã nộp được cất trong S.past */
   function again() {
