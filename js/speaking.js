@@ -12,6 +12,9 @@
   const save = () => MT.set(KEY, S);
   const hasWork = T.p1.some(x => x.st) && (M === 'full' || M === 'p1');
 
+  /* ---------- AI chấm (máy chủ riêng apps-script/speaking-ai). '' = tắt. Ai được chấm, có hiện điểm hay không: máy chủ quyết (USERS, SHOW) */
+  const AI_URL = P.get('ai') && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? P.get('ai') : 'https://script.google.com/macros/s/AKfycby_8qCFDFRZUjx9wDAph2VCV7bqVGi89v9OxARrZz7_h0vu7WblRR2QMlDwg6-lH2dr/exec';
+
   /* ---------- các bước của bài thi */
   function steps() {
     const out = [];
@@ -202,13 +205,13 @@
     const head = M !== 'full' ? '<p class="done2">✅ Practice finished. Bấm ▶ nghe lại, rồi mở 💡 để so với Core.</p>'
       : done ? (S.sent || P.has('nosend') ? '<p class="done2">✅ Submitted. Your teacher will listen and give you feedback.</p>' : '<p class="done2 wait">⏳ Sending your recording to your teacher… Em đừng đóng trang nhé.</p>')
         : `<p>Em nghe lại rồi bấm nộp cho cô.</p>${q.length ? `<p class="warn">Có ${q.length} câu máy chưa nghe thấy tiếng em.</p>` : ''}`;
-    let html = `<h2>${done || M !== 'full' ? 'Your answers' : 'You’ve finished! 🎉'}</h2>${head}<div class="sbt">${!done && M === 'full' ? '<button type="button" class="btn green big" id="sb">Submit ➤</button>' : ''}<button type="button" class="btn ghost" id="ra">🔄 Do it again</button></div><div class="rv">`, lp = 0;
+    let html = `<h2>${done || M !== 'full' ? 'Your answers' : 'You’ve finished! 🎉'}</h2>${head}<div class="sbt">${!done && M === 'full' ? '<button type="button" class="btn green big" id="sb">Submit ➤</button>' : ''}<button type="button" class="btn ghost" id="ra">🔄 Do it again</button></div><div id="aibox"></div><div class="rv">`, lp = 0;
     ST.forEach((s, i) => {
       if (s.p !== lp) { lp = s.p; html += `<h3>Part ${s.p}</h3>`; } const x = S.st[i] || {};
       html += `<div class="ra"><button type="button" data-i="${i}" ${has[i] ? '' : 'disabled title="The recording is on the device you used"'} aria-label="Listen to this answer">▶</button><p><b>${esc(s.q)}</b><br><span class="soft">${x.say === 0 ? '<span class="warn">No voice heard</span>' : mmss(x.say || x.dur || 0) + (x.gaps ? ` · ${x.gaps} long pause${x.gaps > 1 ? 's' : ''}` : '')}</span></p><details><summary>💡 Core</summary>${hint(s)}</details></div>`;
     });
-    card.innerHTML = html + '</div>';
-    if ($('#sb')) $('#sb').onclick = () => modal(`Em chắc chắn muốn nộp bài chưa?${q.length ? `<small>⚠️ ${q.length} câu chưa nghe thấy tiếng em.</small>` : ''}<small>Nộp xong vẫn làm lại được.</small>`, [['Chưa', 'ghost', null], ['Nộp bài', 'green', () => { S.phase = 'done'; S.at = Date.now(); save(); review(); send(); }]]);
+    card.innerHTML = html + '</div>'; aiUi();
+    if ($('#sb')) $('#sb').onclick = () => modal(`Em chắc chắn muốn nộp bài chưa?${q.length ? `<small>⚠️ ${q.length} câu chưa nghe thấy tiếng em.</small>` : ''}<small>Nộp xong vẫn làm lại được.</small>`, [['Chưa', 'ghost', null], ['Nộp bài', 'green', () => { S.phase = 'done'; S.at = Date.now(); S.sid = 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); save(); review(); send().then(aiGo); }]]);
     $('#ra').onclick = () => { if (done && !S.sent && !P.has('nosend')) { toast('Wait – your recording is still being sent.'); return; } modal(`Em muốn làm lại từ đầu?<small>${done ? 'Bài đã nộp cô vẫn giữ.' : M === 'full' ? 'Bản thu này chưa nộp, sẽ bị xóa.' : 'Bản thu cũ sẽ bị xóa.'}</small>`, [['Không', 'ghost', null], ['Làm lại', 'green', restart]]); };
     card.querySelectorAll('.ra>button').forEach(b => { b.onclick = async () => {
       const on = b.classList.contains('on'); card.querySelectorAll('.ra>button').forEach(x => { x.classList.remove('on'); x.textContent = '▶'; }); au.pause(); if (on) return;
@@ -252,13 +255,56 @@
     s.innerHTML = sendState === 'sending' ? 'Sending to your teacher…' : sendState === 'none' ? 'Bản thu nằm ở máy em đã làm bài. Em mở lại trang trên máy đó để gửi.' : sendState === 'err' ? 'Not sent to your teacher <button type="button" id="resend">Send again</button>' : ''; const b = $('#resend'); if (b) b.onclick = send;
   }
 
+  /* ---------- AI chấm: gửi 3 file mp3, hỏi lại mỗi 5 giây; đóng trang thì lần sau mở lại vẫn lấy được kết quả (S.ai.job) */
+  const wait = ms => new Promise(r => setTimeout(r, ms / FAST)); let aiOn = false, aiSt = '';
+  async function ai(p) {
+    const YA = MT.YA(); p.token = (YA && YA.token()) || '';
+    const r = await fetch(AI_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(p) }); return r.json();
+  }
+  async function aiGo() {
+    if (!AI_URL || aiOn || M !== 'full' || S.phase !== 'done' || !S.sid || (S.ai && (S.ai.res || S.ai.end))) return; aiOn = true; const sid = S.sid, same = () => S.sid === sid;
+    const end = why => { if (same()) { S.ai = { end: why }; save(); aiSt = ''; aiUi(); } };
+    try {
+      if (!(S.ai && S.ai.job)) {
+        const me = await ai({ action: 'me' }).catch(() => ({})); if (!same()) return; // máy chủ AI chưa bật / đang lỗi → im lặng, bài vẫn về cô if (!me.ok || !me.on) return; if (!me.left) return end('week');
+        aiSt = me.show ? 'wait' : ''; aiUi();
+        const parts = [1, 2, 3].map(p => ({ p, items: ST.map((s, i) => [s, S.st[i] || {}]).filter(x => x[0].p === p).map(([s, x]) => ({ q: s.q, say: x.say || 0, gaps: x.gaps || 0 })) }));
+        const audios = (await files()).filter(a => a.mime === 'audio/mpeg').map(a => ({ p: +a.code.slice(-1), b64: a.b64 }));
+        let j = null; for (let k = 0; k < 4 && same(); k++) { j = await ai({ action: 'start', sid, n: T.n, parts, audios }); if (j.code !== 'busy') break; await wait(5000); }
+        if (!same()) return; if (!j.ok) { if (/week|month|short|long/.test(j.code)) return end(j.code); throw new Error(j.code || j.error); } S.ai = { job: j.job }; save();
+      }
+      aiSt = aiSt || 'wait'; aiUi();
+      for (let k = 0; k < 90 && same(); k++) {
+        const j = await ai({ action: 'result', job: S.ai.job }).catch(() => ({ ok: true, state: 'wait' })); if (!same()) return;
+        if (!j.ok) return end('fail'); if (j.state === 'fail') return end('fail'); if (j.state === 'done') { if (j.hidden) return end('hidden'); S.ai = { res: j.res }; save(); aiSt = ''; return aiUi(); }
+        await wait(5000);
+      }
+      aiSt = 'late'; aiUi();
+    } catch (_) { if (same()) { aiSt = 'err'; aiUi(); } } finally { aiOn = false; }
+  }
+  const CN = { fc: 'Fluency & coherence', lr: 'Vocabulary', gra: 'Grammar', p: 'Pronunciation' };
+  function aiUi() {
+    const b = $('#aibox'); if (!b) return; const a = S.ai || {}, r = a.res, f1 = x => Number(x).toFixed(1);
+    const note = { wait: '🤖 AI đang nghe bài của em… khoảng 1–3 phút. Em có thể nghe lại bài trong lúc chờ.', late: '🤖 AI chấm lâu hơn bình thường. Em mở lại trang này sau 10 phút nhé.', err: '🤖 Chưa kết nối được với AI. Bài của em vẫn đã gửi cho cô. <button type="button" id="air">Try again</button>' }[aiSt]
+      || { week: '🤖 Tuần này em đã dùng hết lượt AI chấm. Cô vẫn nhận được bài của em.', month: '🤖 Tháng này AI đã hết lượt chấm. Cô vẫn nhận được bài của em.', short: '🤖 Bài nói quá ngắn nên AI chưa chấm được.', long: '🤖 Bài nói quá dài nên AI chưa chấm được.', fail: '🤖 AI chưa chấm được bài này. Cô vẫn nhận được bài, em không bị trừ lượt.' }[a.end];
+    if (!r) { b.innerHTML = note ? `<p class="ainote">${note}</p>` : ''; const t = $('#air'); if (t) t.onclick = () => { aiSt = ''; aiGo(); }; return; }
+    if (!r.audible) { b.innerHTML = '<p class="ainote">🤖 AI không nghe rõ tiếng Anh trong bản thu, nên chưa chấm được. Em kiểm tra micro rồi làm lại nhé.</p>'; return; }
+    const li = (l, f) => l.map(f).join('');
+    b.innerHTML = `<div class="aib"><p class="aiband"><small>Estimated band</small><b>${f1(r.lo)}–${f1(r.hi)}</b></p><p class="soft">AI ước lượng để em luyện tập, không phải điểm thi thật.${r.confidence === 'low' ? ' Lần này bản thu ngắn hoặc nhiều tiếng ồn nên điểm chưa chắc.' : ''}</p>
+      <div class="aic">${li(['fc', 'lr', 'gra', 'p'], k => `<div><b>${CN[k]}</b><i>${f1(r.show[k])}</i><span>${esc(r[k].vi)}</span></div>`)}</div>
+      <p class="ainx"><b>✅ Làm tốt:</b> ${esc(r.good)}</p><p class="ainx go2"><b>🎯 Next step:</b> ${esc(r.next)}</p>
+      ${r.errors.length ? `<h3>Fix these first</h3><ul class="aie">${li(r.errors, x => `<li><s>${esc(x.said)}</s> → <b>${esc(x.better)}</b><span>${esc(x.vi)}</span></li>`)}</ul>` : ''}
+      ${r.pron.length ? `<h3>Pronunciation</h3><ul class="aie">${li(r.pron, x => `<li><b>${esc(x.word)}</b> <span class="in">nghe như “${esc(x.heard)}”</span><span>${esc(x.vi)}</span></li>`)}</ul>` : ''}
+      ${r.upgrade.better ? `<h3>Say it better</h3><p><b>${esc(r.upgrade.question)}</b></p><p class="aiup">${esc(r.upgrade.better)}</p>` : ''}</div>`;
+  }
+
   setInterval(() => { if (S.phase === 'work' && S.startedAt && !document.hidden && live) { S.el++; if (S.el % 10 === 0) save(); } }, 1000);
   document.addEventListener('visibilitychange', () => { if (document.hidden && S.phase === 'work' && live) { S.leaves++; save(); } });
   addEventListener('beforeunload', e => { if (mr || pend.size || sending) { e.preventDefault(); e.returnValue = ''; } });
   async function boot() {
     $('#tTitle').textContent = `IELTS Speaking · Test ${T.n}`; document.title = `IELTS Speaking – Test ${T.n}`;
     const YA = MT.YA(); if (YA && !YA.me()) await YA.require(MT.YA_OPTS);
-    if (S.phase === 'work') return intro(); await review(); if (S.phase === 'done' && !S.sent) send();
+    if (S.phase === 'work') return intro(); await review(); if (S.phase === 'done') { if (!S.sent) await send(); aiGo(); }
   }
   boot();
 })();
