@@ -3,7 +3,7 @@
   'use strict';
   const $ = (s, r) => (r || document).querySelector(s), esc = MT.esc, hms = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
   const SK = { L: 'Listening', R: 'Reading', W: 'Writing', S: 'Speaking' }, KEEP = 12 * 3600e3, DEAD = 45e3;
-  let D, db, uid, off = 0, all = [], sel = null, subs = [], keys = {}, det = { log: [], msg: {}, ack: {} };
+  let D, db, uid, off = 0, all = [], sel = null, subs = [], keys = {}, det = { log: [] };
   const R = p => D.ref(db, p), now = () => Date.now() + off;
   const codeOf = u => { let h = 7; for (const c of u) h = (h * 31 + c.charCodeAt(0)) >>> 0; return String(h % 9000 + 1000); };
   const ls = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(v)); } catch (_) { return null; } };
@@ -88,27 +88,29 @@
   $('#main').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) sel === b.dataset.k ? close() : open(b.dataset.k); });
 
   /* ---- xem 1 em */
-  function close() { subs.forEach(f => f()); subs = []; if (sel) { D.remove(R('live/m/' + sel + '/view')).catch(() => {}); D.onDisconnect(R('live/m/' + sel + '/view')).cancel(); } sel = null; mir = null; $('#view').hidden = true; $('#view').innerHTML = ''; draw(); }
+  function close(next) { subs.forEach(f => f()); subs = []; if (sel) { D.remove(R('live/m/' + sel + '/view')).catch(() => {}); D.onDisconnect(R('live/m/' + sel + '/view')).cancel(); } sel = null; mir = null; if (next === true) return; if (document.fullscreenElement) document.exitFullscreen(); $('#view').hidden = true; $('#view').innerHTML = ''; draw(); }
   function open(key) {
-    if (sel) close(); sel = key; det = { log: [], msg: {}, ack: {} }; mir = { b: 0, pc: null, wait: [], pos: { sc: {}, p: null } }; const v = R('live/m/' + key + '/view');
-    $('#view').hidden = false; $('#view').innerHTML = `<div class="scr"><div class="fit"><iframe id="fr" sandbox="allow-same-origin" title="Màn hình của em" tabindex="-1"></iframe><i id="cur" hidden></i></div><p class="hint" id="wait">Đang lấy màn hình của em…</p></div>
-      <aside><button type="button" class="x" id="x">Đóng</button><div id="info"></div><div id="say"></div><h3>Nhật ký</h3><ol id="log"></ol></aside>`;
-    $('#x').onclick = close; sayBox();
+    if (sel) close(true); sel = key; det = { log: [] }; mir = { b: 0, pc: null, wait: [], pos: { sc: {}, p: null } }; const v = R('live/m/' + key + '/view');
+    $('#view').hidden = false; $('#view').innerHTML = `<nav class="vbar"><div id="tabs"></div><span id="now"></span><button type="button" id="fs">Toàn màn hình</button><button type="button" id="x">Đóng</button></nav>
+      <div class="scr"><div class="fit"><iframe id="fr" sandbox="allow-same-origin" title="Màn hình của em" tabindex="-1"></iframe><i id="cur" hidden></i></div><p class="hint" id="wait">Đang lấy màn hình của em…</p></div>
+      <div class="more"><div id="info"></div><div><h3>Nhật ký</h3><ol id="log"></ol></div></div>`;
+    $('#tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (b && b.dataset.t !== sel) open(b.dataset.t); };
+    $('#fs').onclick = () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {}); };
+    $('#x').onclick = close;
     const beat = () => D.set(v, D.serverTimestamp()).catch(() => {}); beat(); D.onDisconnect(v).remove(); const t = setInterval(beat, 20e3); subs.push(() => clearInterval(t));
     const on = (q, f, k) => subs.push((k ? D.onChildAdded : D.onValue)(q, f, () => {}));
     on(D.query(R('live/d/' + key + '/log'), D.limitToLast(120)), s => { det.log = Object.values(s.val() || {}).sort((a, b) => a.at - b.at); drawLog(); });
     on(R('live/d/' + key + '/mir/base'), s => { const b = s.val(); if (!b) { $('#wait') && ($('#wait').hidden = false); return; } mir.b = b.b; mir.base = b; mir.pc = parse(b.j) || []; mir.wait.filter(p => p.b === b.b).forEach(patch); mir.wait = []; frame(); });
     on(R('live/d/' + key + '/mir/p'), s => { const p = s.val(); if (p.b !== mir.b) { if (p.b > mir.b) mir.wait.push(p); return; } patch(p); paint(); }, 1);
     on(R('live/d/' + key + '/mir/pos'), s => { const v = s.val(), p = v && parse(v.j); if (p) { mir.pos = p; place(); } });
-    on(R('live/m/' + key + '/msg'), s => { det.msg = s.val() || {}; drawSent(); }); on(R('live/m/' + key + '/ack'), s => { det.ack = s.val() || {}; drawSent(); });
-    draw(); history.replaceState(null, '', '#' + encodeURIComponent(key)); if (innerWidth < 900) $('#view').scrollIntoView({ behavior: 'smooth' });
+    draw(); history.replaceState(null, '', '#' + encodeURIComponent(key)); scrollTo(0, 0);
   }
 
   /* màn hình của em: khung không chạy script, vẽ lại đúng cỡ máy em rồi thu nhỏ cho vừa */
   let mir = null;
   function patch(p) { const d = parse(p.j); if (!d) return; if (d.c) d.c.forEach(([i, s]) => { mir.pc[i] = s; }); else if (d.s) mir.pc.splice(d.s[0], d.s[1], ...d.s[2]); }
   function frame() {
-    const f = $('#fr'), b = mir.base; if (!f) return; $('#wait').hidden = true; f.style.width = b.w + 'px'; f.style.height = b.h + 'px'; const css = String(b.css || '').split('|').filter(h => /^(css|\/)[\w./?=-]*$/.test(h));
+    const f = $('#fr'), b = mir.base; if (!f) return; $('#wait').hidden = true; const css = String(b.css || '').split('|').filter(h => /^(css|\/)[\w./?=-]*$/.test(h));
     f.onload = () => { mir.ok = true; paint(); css.length && setTimeout(place, 400); }; mir.ok = false;
     f.srcdoc = `<!DOCTYPE html><html><head><base href="${location.origin}${location.pathname.replace(/[^/]*$/, '')}"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'none'">${css.map(h => `<link rel="stylesheet" href="${esc(h)}">`).join('')}<style>*{animation:none!important;transition:none!important}html,body{pointer-events:none}[data-lvf]{outline:3px solid #f2a02c!important;outline-offset:1px}</style></head><body></body></html>`; fit();
   }
@@ -116,32 +118,24 @@
   function place() {
     const f = $('#fr'); if (!f || !mir || !mir.ok) return; const d = f.contentDocument, P = mir.pos || {}; if (!d || !d.body) return;
     for (const k in P.sc || {}) { if (k === 'w') { f.contentWindow.scrollTo(0, P.sc[k]); continue; } const e = d.querySelector(`[data-lv="${CSS.escape(k)}"]`) || d.getElementById(k); if (e) e.scrollTop = P.sc[k]; }
-    const c = $('#cur'), q = P.p; c.hidden = !q; if (q) { c.style.left = q[0] * mir.z + 'px'; c.style.top = q[1] * mir.z + 'px'; if (q[2] !== mir.cl) { mir.cl = q[2]; c.classList.remove('hit'); void c.offsetWidth; c.classList.add('hit'); } }
+    const c = $('#cur'), q = P.p; c.hidden = !q; if (q) { c.style.left = q[0] * mir.z + 'px'; c.style.top = (q[1] > mir.base.h - 130 ? q[1] + mir.h - mir.base.h : q[1]) * mir.z + 'px'; if (q[2] !== mir.cl) { mir.cl = q[2]; c.classList.remove('hit'); void c.offsetWidth; c.classList.add('hit'); } }
   }
-  function fit() { const f = $('#fr'), b = mir && mir.base; if (!f || !b) return; const box = $('.scr'), z = Math.min(1, box.clientWidth / b.w, (innerWidth < 900 ? innerHeight * .75 : innerHeight - 235) / b.h); mir.z = z; f.style.transform = `scale(${z})`; const w = $('.fit'); w.style.width = b.w * z + 'px'; w.style.height = b.h * z + 'px'; place(); }
+  /* tràn viền: rộng bằng khung nhìn, giữ đúng bề rộng máy em (chữ xuống dòng y hệt), chiều cao cho vừa khung nhìn → bài đọc và câu hỏi đều nằm trọn, không phải cuộn */
+  function fit() {
+    const f = $('#fr'), b = mir && mir.base; if (!f || !b) return; const W = document.documentElement.clientWidth, H = innerHeight - $('.vbar').offsetHeight, tall = b.h > b.w;
+    const z = tall ? Math.min(W / b.w, Math.max(H / b.h, 1.35)) : W / b.w, h = z < .6 ? b.h : Math.round(H / z); mir.z = z; mir.h = h;
+    f.style.width = b.w + 'px'; f.style.height = h + 'px'; f.style.transform = `scale(${z})`; const w = $('.fit'); w.style.width = Math.floor(b.w * z) + 'px'; w.style.height = Math.floor(h * z) + 'px'; place();
+  }
   addEventListener('resize', fit);
 
   function side() {
     const x = all.find(y => y.key === sel); if (!x) return; const l = look(x), hc = Object.values(x.H).reduce((a, b) => a + b, 0);
-    const h = `<h2>${esc(x.n)} <small>${esc(x.c)}</small></h2><p>${esc(title(x))} · ${mode(x)}</p><p class="big"><time>${hms(l.el)}</time><span class="st ${l.k}">${esc(l.t)}</span></p><p>${where(x)}</p>${grid(x)}<p class="mini">${[x.lv ? `rời trang ${x.lv} lần` : '', hc ? `tô ${hc} cụm ở đề` : '', x.nd ? `máy đã nhắc ${x.nd} lần` : '', x.cf ? `bấm Ctrl F ${x.cf} lần` : '', x.dev === 'phone' ? 'làm bằng điện thoại' : ''].filter(Boolean).join(' · ')}</p>`;
+    const others = all.filter(y => y.key === sel || !look(y).fin), tb = others.map(y => { const m = look(y); return `<button type="button" data-t="${esc(y.key)}" class="${m.k}${y.key === sel ? ' on' : ''}">${esc(y.n)}</button>`; }).join('');
+    if ($('#tabs').dataset.h !== tb) { $('#tabs').dataset.h = tb; $('#tabs').innerHTML = tb; } const nw = `<b>${esc(title(x))}</b> <time>${hms(l.el)}</time> <span class="st ${l.k}">${esc(l.t)}</span>`; if ($('#now').dataset.h !== nw) { $('#now').dataset.h = nw; $('#now').innerHTML = nw; } $('#fs').textContent = document.fullscreenElement ? 'Thu nhỏ' : 'Toàn màn hình';
+    const h = `<h3>${esc(x.n)} <small>${esc(x.c)} · ${mode(x)}</small></h3><p>${where(x)}</p>${grid(x)}<p class="mini">${[x.lv ? `rời trang ${x.lv} lần` : '', hc ? `tô ${hc} cụm ở đề` : '', x.nd ? `máy tự nhắc ${x.nd} lần` : '', x.cf ? `bấm Ctrl F ${x.cf} lần` : '', x.dev === 'phone' ? 'làm bằng điện thoại' : ''].filter(Boolean).join(' · ')}</p>`;
     const i = $('#info'); if (i && i.dataset.h !== h) { i.dataset.h = h; i.innerHTML = h; }
     const f = $('#fr'), t = f && mir && mir.ok && f.contentDocument && f.contentDocument.querySelector('#timer'); if (t) t.textContent = '🕓 ' + hms(l.el);
-    sayBox(l, x);
   }
-
-  /* lời nhắc: câu sẵn của cô (js/coach.js) theo tình trạng + ô tự gõ */
-  let boxKind = '';
-  const QUICK = { R: ['stuck', 'chg', 'pace2'], L: ['gaps', 'pause', 'end'], W: ['w2', 'm30', 'm55'] };
-  function sayBox(l, x) {
-    const s = $('#say'); if (!s) return; x = x || all.find(y => y.key === sel); if (!x) return; l = l || look(x);
-    const why = x.s === 'S' ? 'Speaking đang thu âm nên không nhắc.' : x.md === 'real' ? 'Em chọn Thi thật nên cô chỉ xem.' : l.sent ? 'Em đã nộp bài.' : l.lost ? 'Em đã đóng trang.' : '', k = sel + '|' + why; if (s.dataset.k === k) return; s.dataset.k = k;
-    if (why) { s.innerHTML = `<p class="no">${why}</p>`; return; }
-    const L = QUICK[x.s].flatMap(q => COACH.LINES[q].slice(0, 1));
-    s.innerHTML = `<h3>Nhắc em</h3><form><input id="tx" maxlength="120" autocomplete="off" placeholder="Cô gõ lời nhắc…"><button class="b1">Gửi</button></form><div class="qk">${L.map(t => `<button type="button">${esc(t)}</button>`).join('')}</div><ul id="sent"></ul>`;
-    $('form', s).onsubmit = e => { e.preventDefault(); const t = $('#tx').value.trim(); if (t) { send(t); $('#tx').value = ''; } }; $('.qk', s).onclick = e => { const b = e.target.closest('button'); if (b) { b.disabled = true; setTimeout(() => { b.disabled = false; }, 3000); send(b.textContent); } }; drawSent();
-  }
-  function send(t) { D.push(R('live/m/' + sel + '/msg'), { t, at: D.serverTimestamp() }).catch(() => alert('Chưa gửi được, cô thử lại giúp em.')); }
-  function drawSent() { const u = $('#sent'); if (!u) return; const T = Object.entries(det.msg).filter(([, m]) => now() - m.at < 3 * 3600e3).slice(-3).reverse(); u.innerHTML = T.map(([k, m]) => `<li><span>${esc(m.t)}</span><b class="${det.ack[k] ? 'g' : ''}">${det.ack[k] ? '✓ Em đã thấy' : now() - m.at > 95e3 ? 'Em chưa thấy' : 'Đã gửi'}</b></li>`).join(''); }
 
   function say1(x, r0) {
     const r = { ...r0, q: Number(r0.q) || 0, e: Number(r0.e) || 0 }; if (/^(in|play|pause)$/.test(r.k)) r.v = Number(r.v) || 0; else if (r.v != null) r.v = String(r.v); if (r.f != null) r.f = String(r.f);
@@ -151,11 +145,11 @@
       case 'a': return !r.v ? `Xóa câu ${r.q} (${e(r.f)})` : r.f ? `Đổi câu ${r.q}: ${e(r.f)}${mk(r.f)} → ${e(r.v)}${mk(r.v)}` : `Câu ${r.q}: ${e(r.v)}${mk(r.v)}`;
       case 'flag': return `Gắn cờ câu ${r.q}`; case 'unflag': return `Gỡ cờ câu ${r.q}`; case 'part': return `Sang ${x.s === 'R' ? 'Passage' : x.s === 'W' ? 'Task' : 'Part'} ${e(r.v)}`;
       case 'out': return 'Rời trang'; case 'in': return `Quay lại sau ${hms(r.v)}`; case 'hl': return `Tô ở đề bài (cụm thứ ${e(r.v)})`;
-      case 'tip': return `Máy nhắc: ${e(COACH.NAMES[r.v] || (r.v === 'focus' ? 'bật Focus' : /^m\d/.test(r.v) ? 'mốc giờ' : 'động viên'))}`; case 'msg': return `Cô nhắc: ${e(r.v)}`; case 'find': return 'Bấm Ctrl F (bị chặn)';
+      case 'tip': return `Máy nhắc: ${e(COACH.NAMES[r.v] || (r.v === 'focus' ? 'bật Focus' : /^m\d/.test(r.v) ? 'mốc giờ' : 'động viên'))}`; case 'find': return 'Bấm Ctrl F (bị chặn)';
       case 'play': return `Chạy audio (${hms(r.v)})`; case 'pause': return `Dừng audio (${hms(r.v)})`; case 'sub': return `Nộp bài${r.v ? ', ' + e(r.v) : ''}`;
     } return '';
   }
-  function drawLog() { const o = $('#log'), x = all.find(y => y.key === sel); if (o && x) o.innerHTML = det.log.slice().reverse().map(r => { const t = say1(x, r); return t ? `<li class="${/^(out|find)$/.test(r.k) ? 'w' : r.k === 'msg' ? 'm' : ''}"><time>${hms(r.e)}</time><span>${t}</span></li>` : ''; }).join(''); }
+  function drawLog() { const o = $('#log'), x = all.find(y => y.key === sel); if (o && x) o.innerHTML = det.log.slice().reverse().map(r => { const t = say1(x, r); return t ? `<li class="${/^(out|find)$/.test(r.k) ? 'w' : ''}"><time>${hms(r.e)}</time><span>${t}</span></li>` : ''; }).join(''); }
   addEventListener('keydown', e => { if (e.key === 'Escape' && sel) close(); });
   boot();
 })();

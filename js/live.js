@@ -2,7 +2,7 @@
 // Firebase pet-unit8, ngăn live/ có khóa: chỉ máy cô đã được cấp quyền mới đọc được (kiểm: _src/live-rules-test.py).
 //   live/s/<uid>/<sid>   tình trạng (đổi là gửi, tối thiểu 1,2 giây/lần; đứng yên 12 giây/lần)
 //   live/d/<uid>/<sid>   log = nhật ký thao tác · mir = màn hình (CHỈ gửi khi cô đang mở xem em này)
-//   live/m/<uid>/<sid>   view = cô đang xem · msg = lời nhắc của cô · ack = em đã thấy
+//   live/m/<uid>/<sid>   view = cô đang xem (cô 29/12: không nhắc qua web)
 // Mọi lỗi mạng đều bỏ qua: không bao giờ được ảnh hưởng tới bài làm.
 window.LIVE = (function () {
   'use strict';
@@ -81,21 +81,13 @@ window.LIVE = (function () {
     if (cp.ph !== P.ph) log(x, 'sub', { v: x.sc || '' });
   }
 
-  /* ---- cô: đang xem / lời nhắc */
-  let seenTimer = 0, viewing = false, shown = new Set();
+  /* ---- cô đang xem */
+  let seenTimer = 0, viewing = false;
   function listen() {
     D.onValue(R(M() + '/view'), s => {
       const v = s.val(), on = !!v && now() - v < 50000; clearTimeout(seenTimer);
       if (on) seenTimer = setTimeout(() => watching(false), 50000); watching(on);
     }, () => {});
-    D.onChildAdded(D.query(R(M() + '/msg'), D.limitToLast(5)), s => {
-      const m = s.val(); if (!m || !m.t || now() - m.at > 90000 || shown.has(s.key)) return; shown.add(s.key); show(s.key, String(m.t).slice(0, 160), 0);
-    }, () => {});
-  }
-  function show(k, t, n) { // em đang rời trang thì chờ em quay lại (tối đa 2 phút) mới hiện
-    const x = o.get(); if (!o.say || !x || x.md === 'real' || (x.ph !== 'work' && x.ph !== 'retry')) return;
-    if (document.hidden) { if (n < 120) setTimeout(() => show(k, t, n + 1), 1000); return; }
-    o.say(t); put(`${M()}/ack/${k}`, D.serverTimestamp()); log(x, 'msg', { v: t });
   }
   function watching(on) {
     if (on === viewing) return; viewing = on;
@@ -146,7 +138,7 @@ window.LIVE = (function () {
   }
   function stopMirror() { if (!mir) return; clearTimeout(mir.t); clearTimeout(mir.pt); clearTimeout(mir.rz); mir.un.forEach(f => f()); mir = null; if (db) put(L() + '/mir', null); }
 
-  function start(opt) { // {id, s, m, title, get(), me(), say(text)}
+  function start(opt) { // {id, s, m, title, get(), me()}
     if (o || new URLSearchParams(location.search).has('nolive')) return; o = opt;
     setInterval(tick, 1000); document.addEventListener('visibilitychange', () => setTimeout(tick, 60));
   }

@@ -456,7 +456,7 @@
   }
   function nudgeLines() {
     const w = S.w || { nd: [] }, a = w.nd.filter(x => !x[3]), on = !FULL || S.md === 'coach';
-    return ['Chế độ: ' + (FULL ? COACH.MODES[S.md] || COACH.MODES.real : 'Luyện 1 phần (có nhắc)')].concat(on ? ['Lời nhắc: ' + (a.length ? a.map(x => `${COACH.NAMES[x[0]] || x[0]} (phút ${Math.floor(x[1] / 60)})`).join(', ') : 'không có') + (w.off ? ' · em đã tắt nhắc' : '')] : [], S.lvm ? [`Cô nhắc trực tiếp: ${S.lvm.length} lần (phút ${S.lvm.map(e => Math.floor(e / 60)).join(', ')})`] : [], S.cf ? [`Bấm Ctrl + F để tìm chữ: ${S.cf} lần (web đã chặn)`] : []);
+    return ['Chế độ: ' + (FULL ? COACH.MODES[S.md] || COACH.MODES.real : 'Luyện 1 phần (có nhắc)')].concat(on ? ['Lời nhắc: ' + (a.length ? a.map(x => `${COACH.NAMES[x[0]] || x[0]} (phút ${Math.floor(x[1] / 60)})`).join(', ') : 'không có') + (w.off ? ' · em đã tắt nhắc' : '')] : [], S.cf ? [`Bấm Ctrl + F để tìm chữ: ${S.cf} lần (web đã chặn)`] : []);
   }
   function watchTeacher() {
     const x = wSum(); if (!x) return [{ label: '📊 Quá trình làm bài', text: hlCum().concat(nudgeLines()).join('\n') }]; const w = x.w, L = [], mk = n => wOk(n) ? '✓' : '✗';
@@ -756,5 +756,5 @@
   });
   const LIVE_GET = () => S && !choosing && PARTS ? { el: S.phase === 'retry' ? S.el2 : S.el, ph: S.phase, md: S.md, cur: PARTS[cur] ? PARTS[cur].n : 0, q: curQ, a: S.ans, fl: S.fl, hc: S.w && S.w.hc, nd: S.w && S.w.nd, la: S.w && S.w.last, act: lastAct, aw: away, lv: S.leaves, cf: S.cf,
     au: SK === 'L' && au ? { i: auPart >= 0 && PARTS[auPart] ? PARTS[auPart].n : 0, t: au.currentTime, p: !au.paused } : null, sc: S.phase !== 'work' && S.r1 ? `${(S.r2 || S.r1).score}/${S.r1.total}` : '' } : null;
-  boot().then(() => { if (window.LIVE && D) LIVE.start({ id: ID, s: SK, m: MODE, title: D.title, get: LIVE_GET, me: () => MT.YA() && MT.YA().me(), say: t => { (S.lvm = S.lvm || []).push(S.el); save(); COACH.say(t); } }); }); // cô theo dõi trực tiếp (cô 29/12)
+  boot().then(() => { if (window.LIVE && D) LIVE.start({ id: ID, s: SK, m: MODE, title: D.title, get: LIVE_GET, me: () => MT.YA() && MT.YA().me() }); }); // cô theo dõi trực tiếp (cô 29/12)
 })();
