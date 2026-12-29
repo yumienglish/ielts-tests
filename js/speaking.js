@@ -306,5 +306,7 @@
     const YA = MT.YA(); if (YA && !YA.me()) await YA.require(MT.YA_OPTS);
     if (S.phase === 'work') return intro(); await review(); if (S.phase === 'done') { if (!S.sent) await send(); aiGo(); }
   }
+  // cô theo dõi trực tiếp (cô 29/12): chỉ xem, không nhắc (đang thu âm)
+  if (window.LIVE) LIVE.start({ id: T.id, s: 'S', m: M, title: `Speaking Test ${T.n}`, me: () => MT.YA() && MT.YA().me(), get: () => ({ el: S.startedAt ? S.el : 0, ph: S.phase, md: S.md, cur: ST[S.i] ? ST[S.i].p : 3, act: Date.now(), aw: document.hidden, lv: S.leaves, w: S.i + '/' + ST.length }) });
   boot();
 })();

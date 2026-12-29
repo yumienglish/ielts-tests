@@ -319,3 +319,7 @@ body .toast,body .wtoast{top:.3rem;bottom:auto}
 .cm button:hover,.cm button:focus-visible{border-color:var(--acc);background:#f5f6ff;outline:none}
 .cm i{font-style:normal;font-size:2.4rem;line-height:1.1}.cm b{font-size:1.1rem;color:var(--accink)}.cm span{font-size:.92rem;line-height:1.4}
 @media (max-width:520px){.cm{grid-template-columns:1fr}.cm i{font-size:2rem}}
+/* cô theo dõi trực tiếp (cô 29/12) */
+.lvw{display:inline-block;margin-left:.4rem;padding:.05rem .5rem;border-radius:999px;background:#fff1cc;color:#6d4e0c;font-size:.8rem;font-weight:700;white-space:nowrap}
+.cmn{margin:.8rem 0 0;text-align:center;font-size:.92rem;color:#5c6385}
+@media (max-width:820px){.lvw>span{display:none}.lvw{padding:0 .2rem}}

@@ -75,17 +75,19 @@ window.COACH = (function () {
     const b = box(); if (b) b.prepend(d); else document.body.appendChild(d);
     timer = setTimeout(() => close(d), ms || 20000);
   }
-  function tip(html, kind, o) { queue = []; put(html, kind, o); }
+  let liveAt = 0; // lời cô nhắc trực tiếp: giữ ít nhất 10 giây, câu nhắc tự động xếp sau
+  function tip(html, kind, o) { if (kind !== 'live' && Date.now() - liveAt < 10000 && document.querySelector('.tip[data-kind="live"]')) { queue.push([html, kind, o]); return; } queue = []; put(html, kind, o); }
+  function say(t) { liveAt = Date.now(); tip('👩‍🏫 <b>Cô:</b> ' + String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), 'live'); }
   function tour(list) { queue = list.map(x => [x[0], x[1], x[2], 9000]); const n = queue.shift(); if (n) put(...n); } // lời chào: hiện lần lượt từng dòng
   function choose() { // full test: chọn trước khi đồng hồ chạy
     return new Promise(res => {
       const m = document.createElement('div'); m.className = 'modal cmode';
       m.innerHTML = `<div class="mbox" role="dialog" aria-modal="true"><h3>Hôm nay em muốn làm kiểu nào?</h3><div class="cm">
         <button type="button" data-m="coach"><i>👩‍🏫</i><b>Làm có cô hỗ trợ kế bên</b><span>Cô nhắc vui khi em kẹt, rời trang hay quên giờ. Hợp để luyện.</span></button>
-        <button type="button" data-m="real"><i>🤫</i><b>Thi thật, tự làm</b><span>Không ai nhắc, tự canh giờ. Hợp để đo band thật.</span></button></div></div>`;
+        <button type="button" data-m="real"><i>🤫</i><b>Thi thật, tự làm</b><span>Không ai nhắc, tự canh giờ. Hợp để đo band thật.</span></button></div><p class="cmn">👩‍🏫 Cô có thể vào xem lúc em đang làm.</p></div>`;
       m.onclick = e => { const b = e.target.closest('[data-m]'); if (b) { m.remove(); res(b.dataset.m); } };
       document.body.appendChild(m); m.querySelector('button').focus();
     });
   }
-  return { LINES, WT, FOCUS, focusBtn, NAMES, MODES, HI, line, tip, tour, bar, choose };
+  return { LINES, WT, FOCUS, focusBtn, NAMES, MODES, HI, line, tip, say, tour, bar, choose };
 })();

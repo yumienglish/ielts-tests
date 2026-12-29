@@ -157,7 +157,7 @@
   }
   function payload() {
     const m = (MT.YA() && MT.YA().me()) || {}, n = [0, 1].map(i => words(S.t[i]));
-    const tl = hms(S.el) + (S.el > LIMIT ? ` (giới hạn 60 phút → QUÁ GIỜ ${Math.ceil((S.el - LIMIT) / 60)} phút)` : ' (giới hạn 60 phút – trong giờ)') + `\nTask 1: ${hms((S.tt || [0])[0])} · Task 2: ${hms((S.tt || [0, 0])[1])}\nChế độ: ${COACH.MODES[S.md] || COACH.MODES.real}` + (S.md === 'coach' ? `\nLời nhắc: ${(S.nd || []).filter(x => !x[3]).map(x => `${COACH.NAMES[x[0]] || x[0]} (phút ${Math.floor(x[1] / 60)})`).join(', ') || 'không có'}${S.off ? ' · em đã tắt nhắc' : ''}` : '');
+    const tl = hms(S.el) + (S.el > LIMIT ? ` (giới hạn 60 phút → QUÁ GIỜ ${Math.ceil((S.el - LIMIT) / 60)} phút)` : ' (giới hạn 60 phút – trong giờ)') + `\nTask 1: ${hms((S.tt || [0])[0])} · Task 2: ${hms((S.tt || [0, 0])[1])}\nChế độ: ${COACH.MODES[S.md] || COACH.MODES.real}${S.lvm ? `\nCô nhắc trực tiếp: ${S.lvm.length} lần` : ''}` + (S.md === 'coach' ? `\nLời nhắc: ${(S.nd || []).filter(x => !x[3]).map(x => `${COACH.NAMES[x[0]] || x[0]} (phút ${Math.floor(x[1] / 60)})`).join(', ') || 'không có'}${S.off ? ' · em đã tắt nhắc' : ''}` : '');
     const secs = ['Task 1', 'Task 2'];
     return {
       app: 'btvn', mailNow: true, unit: 'IELTS Mock', title: `IELTS Mock – Writing ${T.date} – Task 1 + Task 2${S.redo ? ` – LÀM LẠI lần ${S.redo + 1}` : ''}`, name: m.name || '', cls: m.cls || '', redo: S.redo || 0,
@@ -210,5 +210,7 @@
     pickMode();
     if (P.has('again') && S.phase === 'done' && S.sent) again();
   }
-  boot();
+  let lastAct = Date.now(); ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchmove', 'scroll'].forEach(k => document.addEventListener(k, () => { lastAct = Date.now(); }, { capture: true, passive: true }));
+  boot().then(() => { if (window.LIVE) LIVE.start({ id: T.id, s: 'W', m: 'full', title: T.title, me: () => MT.YA() && MT.YA().me(), say: t => { (S.lvm = S.lvm || []).push(S.el); save(); COACH.say(t); }, // cô theo dõi trực tiếp (cô 29/12)
+    get: () => ({ el: S.md ? S.el : 0, ph: S.phase, md: S.md, cur: S.cur + 1, nd: S.nd, act: lastAct, aw: away, lv: S.leaves, la: S.el - quiet, w: [words(S.t[0]), words(S.t[1])].join('/') }) }); });
 })();
