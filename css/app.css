@@ -331,10 +331,16 @@ body.lobby{background:#f4f3fb radial-gradient(#dcdaf0 1.1px,transparent 1.3px) 0
 .ex .fu{flex:1 0 100%;background:var(--d)}.ex .fu:hover{filter:brightness(1.12)}.ex .pn{flex:1 1 0;background:var(--l);color:var(--d)}.ex .pn:hover{background:var(--c)}.ex .pn.done{background:#e3f4ea;color:#17694a}.ex .pn.fix{background:#fdf0cd;color:#7a4b00}
 .lobby .bkv:focus-visible{outline:2.5px solid var(--d);outline-offset:4px}.lobby .cell:focus-visible,.lobby .fu:focus-visible,.lobby .pn:focus-visible{outline-color:var(--d)}
 .lobby .seg button.on,.lobby .tabs button.on{background:#e3dcf6;color:#453c8d;box-shadow:none}
-.lobby .tc.bW{--c:#dccbed;--e:#bfa4dc;--d:#59407f}.lobby .tc.bS{--c:#bedaec;--e:#93bfdb;--d:#275377}
+.lobby .tc.bW{--c:#dccbed;--e:#bfa4dc;--d:#59407f}
 .lobby .tc .cov{background:var(--c);color:var(--d)}.lobby .tc .cov::after{display:none}.lobby .tc .cov .doo{position:absolute;right:.7rem;bottom:.5rem;width:84px;margin:0}
 .lobby .tc .cov .bk{text-transform:none;letter-spacing:0;font-size:.86rem;opacity:1}.lobby .go,.lobby .go.work{background:var(--d)}
 @media (max-width:900px){.shelf{grid-template-columns:repeat(3,1fr)}.pan{grid-template-columns:1fr 1fr}.bkv{aspect-ratio:auto;height:210px}}
 @media (max-width:560px){.shelf{gap:.8rem .7rem}.bkv{height:158px;padding:.7rem .3rem .5rem .8rem;background:linear-gradient(90deg,var(--e) 0 8px,rgba(255,255,255,.55) 8px 10px,var(--c) 10px)}.bkv small{font-size:.88rem}.bkv b{font-size:2.1rem}.rib{right:3px;font-size:.68rem;letter-spacing:-.02em;padding:.2rem .18rem .6rem}
  .pan{grid-template-columns:1fr;gap:.5rem;padding:.55rem}.tt{flex-wrap:wrap;padding:.4rem .5rem .4rem .7rem}.tt>b{flex:0 0 3.4rem}.ex .fu{flex:1 1 auto}.ex .pn{flex:0 0 3rem}}
 @media (prefers-reduced-motion:reduce){.bkv,.doo{transition:none}.pan.in,.pan.in .tt,.ex{animation:none}}
+/* bìa Speaking (cô 29/12) */
+.ex .fu,.ex .pn{line-height:1.3rem;height:2.4rem}
+.bkv.sp b{font-size:2.3rem;white-space:nowrap}.pan.sp{grid-template-columns:repeat(5,1fr)}.tt>b{white-space:nowrap}
+.pan.sp .fu.done{background:#e3f4ea;color:#17694a}.pan.sp .fu.work{background:#e9e7fa;color:#453c8d}
+@media (max-width:900px){.pan.sp{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:560px){.bkv.sp b{font-size:1.65rem;line-height:1.3}.pan.sp{grid-template-columns:1fr}.pan.sp .tt{flex-wrap:nowrap}.pan.sp .tt>b{flex:0 0 3.7rem}.pan.sp .ex{flex:1 1 auto;flex-wrap:nowrap;min-width:0}.pan.sp .ex .pn{flex:0 0 2.75rem}}

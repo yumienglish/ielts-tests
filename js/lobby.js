@@ -24,7 +24,12 @@
     17: 'w:M60 32C48 23 32 22 14 25v44c18-3 34-2 46 7z|w:M60 32c12-9 28-10 46-7v44c-18-3-34-2-46 7z|M24 37c9-1 17 0 26 4M24 47c9-1 17 0 26 4M24 57c9-1 17 0 26 4M70 53c6-3 14-5 26-4M70 62c6-3 14-5 26-4|t:M80 24v19l5-4 5 4V23z',
     16: 't:M50 46l-6-28 4-9 7 6 5 31z|w:M62 46V14l5-8 5 8v32z|t:M74 46l6-25c1-5 9-3 8 2l-8 23z|w:M41 45h40v34H41z|t:M41 57h40v9H41z'
   };
-  const MIC = 'w:M48 20a12 12 0 0 1 24 0v22a12 12 0 0 1-24 0z|t:M48 28h24v8H48z|M38 40a22 22 0 0 0 44 0M60 62v14M48 77h24|M28 26c-3 5-3 11 0 16M92 26c3 5 3 11 0 16';
+  // hình 3 bìa Speaking: micro, hai bóng nói, thẻ đề + bút
+  const DSP = [
+    'w:M48 20a12 12 0 0 1 24 0v22a12 12 0 0 1-24 0z|t:M48 28h24v8H48z|M38 40a22 22 0 0 0 44 0M60 62v14M48 77h24|M28 26c-3 5-3 11 0 16M92 26c3 5 3 11 0 16',
+    't:M58 32h40a8 8 0 0 1 8 8v18a8 8 0 0 1-8 8h-3v12L81 66H58a8 8 0 0 1-8-8V40a8 8 0 0 1 8-8z|w:M22 12h44a8 8 0 0 1 8 8v20a8 8 0 0 1-8 8H42L28 60V48h-6a8 8 0 0 1-8-8V20a8 8 0 0 1 8-8z|M26 25h36M26 35h24',
+    'w:M24 14h54a5 5 0 0 1 5 5v48a5 5 0 0 1-5 5H24a5 5 0 0 1-5-5V19a5 5 0 0 1 5-5z|t:M19 27v-8a5 5 0 0 1 5-5h54a5 5 0 0 1 5 5v8z|M29 39h34M29 49h26M29 59h18|t:M100 30l8 6-27 35-11 5 3-12z|M73 64l8 7'
+  ];
   const DESK = 'M6 104h236|p1:M22 104V90h84v14z|p3:M30 90V76h70v14z|p5:M26 76l4-13 74 5-3 8z|M36 97h22M44 83h14|p5:M128 104V78h30v26z|M158 84c12-2 13 14 0 13|M137 71c-4-6 4-8 0-14M148 71c-4-6 4-8 0-14|p2:M192 74l-5-33 6-7 4 6 3 34z|p3:M206 74l5-28c1-5 8-4 7 1l-6 27z|p6:M186 104l-3-30h32l-3 30z|M60 60c-4-12 2-22 12-24|p4:M72 36c-9-1-14-6-13-14 9 0 14 6 13 14zM66 44c8 2 15-1 18-8-8-3-15 0-18 8z';
   function status(id, s, m) {
     const st = state(id, s, m);
@@ -72,19 +77,29 @@
   /* 🎤 Speaking (cô 28/12): 15 đề Forecast + Core cho lớp sắp thi. Mở thêm lớp = thêm mã lớp vào SPEAK_CLASSES */
   const SPEAK_CLASSES = ['IE701', 'IE603'];
   const canSpeak = () => inCls(SPEAK_CLASSES);
-  function sCard(t) {
+  // cô 29/12: 3 bìa, mỗi bìa 5 đề, bấm bìa → ô Test có sẵn Full test + P1–P3 (chia theo số, không theo chủ đề, để không lộ câu Part 2)
+  function sTile(t) {
     const st = state(t.id, 'S', 'full'), k = !st ? 'new' : st.phase === 'done' ? 'done' : st.startedAt ? 'work' : 'new', href = `speaking.html?t=${t.id}`;
-    const pc = [1, 2, 3].map(p => { const q = state(t.id, 'S', 'p' + p), d = q && q.phase === 'review'; return `<a class="pc ${d ? 'done' : 'new'}" href="${href}&m=p${p}">${d ? '✓ ' : ''}Part ${p}</a>`; }).join('');
-    return `<article class="tc bS"><a class="cov" href="${href}"><span class="bk">Forecast Q1 2027</span><b>Test ${t.n}</b><span class="sk">Speaking</span>${svg('120 84', MIC, 'doo')}</a>
-      <div class="tb2"><div class="row"><span class="badge ${k}">${{ new: 'New', work: 'In progress', done: '✓ Submitted' }[k]}</span></div>
-      <div class="pcs"><span class="pcl">Practise:</span>${pc}</div>
-      <a class="go ${k}" href="${href}">${{ new: 'Start test', work: 'Continue', done: 'Review' }[k]} <span>→</span></a></div></article>`;
+    return `<div class="tt"><b>Test ${t.n}</b><div class="ex"><a class="fu ${k}" href="${href}">${{ new: 'Full test', work: 'Continue', done: '✓ Submitted' }[k]}</a>` + [1, 2, 3].map(p => {
+      const q = state(t.id, 'S', 'p' + p), d = q && q.phase === 'review';
+      return `<a class="pn ${d ? 'done' : 'new'}" href="${href}&m=p${p}" aria-label="Test ${t.n} Part ${p}">${d ? '✓ ' : ''}P${p}</a>`;
+    }).join('') + '</div></div>';
+  }
+  function sShelf() {
+    const A = window.SPEAKING || [], o = [];
+    for (let i = 0; i * 5 < A.length; i++) {
+      const L = A.slice(i * 5, i * 5 + 5), k = 101 + i, on = openBook === k, r = `${L[0].n}–${L[L.length - 1].n}`, col = 'b' + [17, 18, 20, 16, 19, 21][i % 6];
+      const done = L.filter(t => (state(t.id, 'S', 'full') || {}).phase === 'done').length;
+      o.push(`<button type="button" class="bkv sp ${col}" data-b="${k}" aria-expanded="${on}" aria-label="Speaking tests ${r}${done ? `, ${done} of ${L.length} done` : ''}"><small>Test</small><b>${r}</b>${svg('120 84', DSP[i % 3], 'doo')}${done ? `<i class="rib" title="${done}/${L.length} done">${done}/${L.length}</i>` : ''}</button>` +
+        (on ? `<section class="pan sp ${col}" aria-label="Speaking tests ${r}">${L.map(sTile).join('')}</section>` : ''));
+    }
+    return `<div class="shelf">${o.join('')}</div>`;
   }
   const SEG = () => `<div class="seg" id="skill">${['L', 'W'].concat(canSpeak() ? ['S'] : []).map(k => `<button type="button" data-k="${k}" class="${skill === k ? 'on' : ''}">${{ L: ic('B') + 'Listening + Reading', W: ic('W') + 'Writing', S: ic('S') + 'Speaking' }[k]}</button>`).join('')}</div>`;
   function testsView() {
     if (skill === 'S' && !canSpeak()) skill = 'L';
-    if (skill === 'S') return `<div class="tool">${SEG()}</div><div class="grid">${(window.SPEAKING || []).map(sCard).join('')}</div>
-      <p class="note how">Your recording goes to your teacher.</p>`;
+    if (skill === 'S') return `<div class="tool">${SEG()}</div>${sShelf()}
+      <p class="note how">Forecast Q1 2027 · Your full test goes to your teacher.</p>`;
     if (skill === 'W') return `<div class="tool">${SEG()}</div><div class="grid">${(window.WRITING || []).map(wCard).join('') + dCard() || '<p class="empty">No writing tests yet.</p>'}</div>`;
     const cat = window.CATALOG || [];
     if (!cat.length) return '<p class="empty">No tests yet.</p>';
