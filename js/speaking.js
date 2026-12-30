@@ -300,8 +300,8 @@
     if (!r) { b.innerHTML = note ? `<p class="ainote">${note}</p>` : ''; const t = $('#air'); if (t) t.onclick = () => { aiSt = ''; aiGo(); }; return; }
     if (!r.audible) { b.innerHTML = '<p class="ainote">🤖 AI không nghe rõ tiếng Anh trong bản thu, nên chưa chấm được. Em kiểm tra micro rồi làm lại nhé.</p>'; return; }
     const li = (l, f) => l.map(f).join('');
-    b.innerHTML = `<div class="aib"><p class="aiband"><small>Estimated band</small><b>${f1(r.lo)}–${f1(r.hi)}</b></p><p class="soft">AI ước lượng để em luyện tập, không phải điểm thi thật.${r.confidence === 'low' ? ' Lần này bản thu ngắn hoặc nhiều tiếng ồn nên điểm chưa chắc.' : ''}</p>
-      <div class="aic">${li(['fc', 'lr', 'gra', 'p'], k => `<div><b>${CN[k]}</b><i>${f1(r.show[k])}</i><span>${esc(r[k].vi)}</span></div>`)}</div>
+    b.innerHTML = `<div class="aib"><p class="aiband"><small>Estimated band</small><b>${r.overall ? f1(r.overall) : f1(r.lo) + '–' + f1(r.hi)}</b></p><p class="soft">AI ước lượng để em luyện tập, không phải điểm thi thật.${r.confidence === 'low' ? ' Lần này bản thu ngắn hoặc nhiều tiếng ồn nên điểm chưa chắc.' : ''}</p>
+      <div class="aic">${li(['fc', 'lr', 'gra', 'p'], k => `<div><b>${CN[k]}</b><i>${Math.floor(r.show[k])}</i><span>${esc(r[k].vi)}</span></div>`)}</div>
       <p class="ainx"><b>✅ Làm tốt:</b> ${esc(r.good)}</p><p class="ainx go2"><b>🎯 Next step:</b> ${esc(r.next)}</p>
       ${r.errors.length ? `<h3>Fix these first</h3><ul class="aie">${li(r.errors, x => `<li><s>${esc(x.said)}</s> → <b>${esc(x.better)}</b><span>${esc(x.vi)}</span></li>`)}</ul>` : ''}
       ${r.pron.length ? `<h3>Pronunciation</h3><ul class="aie">${li(r.pron, x => `<li><b>${esc(x.word)}</b> <span class="in">nghe như “${esc(x.heard)}”</span><span>${esc(x.vi)}</span></li>`)}</ul>` : ''}
