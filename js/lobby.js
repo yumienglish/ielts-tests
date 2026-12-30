@@ -53,10 +53,36 @@
       return `<a class="pn ${q.k}" href="test.html?t=${t.id}&s=${s}&m=p${p.n}" title="${pl} ${p.n} · Questions ${p.range}" aria-label="${pl} ${p.n}">${q.k === 'done' ? '✓ ' : ''}P${p.n}</a>`;
     }).join('') + '</div>';
   }
+  /* 📌 Đề cô giao (cô 30/12): data/giao.json {lớp: [{id, s: 'LR' | 'L' | 'R', at, due?}]}, sửa bằng D:/Syllabus/.claude/scripts/giao_de.py.
+     Thẻ to trên cùng tới khi em làm xong (sửa câu sai xong); xong hết thì còn 1 dòng nhỏ. Tài khoản mẫu thấy đề của mọi lớp. */
+  let GIAO = {};
+  async function loadGiao() { try { const r = await fetch('data/giao.json?x=' + Date.now(), { cache: 'no-store' }); if (r.ok) { GIAO = await r.json(); render(); } } catch (_) {} }
+  function assigned() {
+    const o = [];
+    Object.keys(GIAO || {}).forEach(c => { if (inCls([c])) (GIAO[c] || []).forEach(g => {
+      const t = (window.CATALOG || []).find(x => x.id === g.id); if (!t) return;
+      const L = ['L', 'R'].filter(s => String(g.s || 'LR').includes(s) && t[s]).map(s => ({ s, st: status(t.id, s, 'full') }));
+      const o2 = o.find(x => x.t === t); if (L.length && !o2) o.push({ c, t, L, due: g.due, left: L.filter(x => x.st.k !== 'done').length });
+    }); });
+    return o;
+  }
+  const wkNow = () => { const Q = assigned().filter(g => g.left); return isTester() ? Q : Q.slice(0, 1); }; // chỉ 1 đề mang nhãn, đề sau chờ
+  const isWk = id => wkNow().some(g => g.t.id === id);
+  function weekCard() {
+    const A = assigned(), Q = A.filter(g => g.left), P = wkNow(), nx = isTester() ? null : Q[1], t2 = g => `Cam ${g.t.book} Test ${g.t.test}`;
+    if (!A.length) return '';
+    if (!P.length) return `<div class="wkok">✓ This week: ${t2(A[A.length - 1])} done</div>`;
+    return P.map(g => {
+      const due = /^\d{4}-\d\d-\d\d$/.test(g.due || '') ? `<span class="wdue">Due ${+g.due.slice(8)}/${+g.due.slice(5, 7)}</span>` : '';
+      return `<section class="wk" aria-label="This week"><div class="wcv b${g.t.book}" aria-hidden="true"><small>Cam</small><b>${g.t.book}</b></div>
+        <div class="wti"><span class="wtag">This week</span>${due}${isTester() ? `<span class="wdue">${MT.esc(g.c)}</span>` : ''}<h2>${t2(g)}</h2></div>
+        <div class="wbt">${g.L.map(({ s, st }) => `<a class="wb ${st.k}" href="test.html?t=${g.t.id}&s=${s}&m=full">${ic(s)}<span><b>${s === 'L' ? 'Listening' : 'Reading'}</b><small>${{ new: 'Start', work: 'Continue', fix: st.badge.replace('🔁 ', ''), done: st.badge }[st.k]}</small></span></a>`).join('')}</div>${nx ? `<p class="wnx">Next: ${t2(nx)}</p>` : ''}</section>`;
+    }).join('');
+  }
   function bookCard(b, L) {
     const all = L.reduce((a, t) => a + (t.L ? 1 : 0) + (t.R ? 1 : 0), 0), done = L.reduce((a, t) => a + ['L', 'R'].filter(s => t[s] && status(t.id, s, 'full').k === 'done').length, 0), on = openBook === b;
-    return `<button type="button" class="bkv b${b}" data-b="${b}" aria-expanded="${on}" aria-label="Cambridge ${b}${done ? `, ${done} of ${all} done` : ''}"><small>Cam</small><b>${b}</b>${svg('120 84', DOO[b] || DOO[17], 'doo')}${done ? `<i class="rib" title="${done}/${all} done">${done}/${all}</i>` : ''}</button>` +
-      (on ? `<section class="pan b${b}" aria-label="Cambridge ${b}">${L.map(t => `<div class="tt"><b>Test ${t.test}</b>${['L', 'R'].filter(s => t[s]).map(s => cell(t, s)).join('')}${['L', 'R'].filter(s => openRow === t.id + s).map(s => drawer(t, s)).join('')}</div>`).join('')}</section>` : '');
+    return `<button type="button" class="bkv b${b}" data-b="${b}" aria-expanded="${on}" aria-label="Cambridge ${b}${done ? `, ${done} of ${all} done` : ''}"><small>Cam</small><b>${b}</b>${svg('120 84', DOO[b] || DOO[17], 'doo')}${done ? `<i class="rib" title="${done}/${all} done">${done}/${all}</i>` : ''}${L.some(t => isWk(t.id)) ? '<i class="wkt">This week</i>' : ''}</button>` +
+      (on ? `<section class="pan b${b}" aria-label="Cambridge ${b}">${L.map(t => `<div class="tt${isWk(t.id) ? ' wkon' : ''}"><b>Test ${t.test}${isWk(t.id) ? '<i class="wkt">This week</i>' : ''}</b>${['L', 'R'].filter(s => t[s]).map(s => cell(t, s)).join('')}${['L', 'R'].filter(s => openRow === t.id + s).map(s => drawer(t, s)).join('')}</div>`).join('')}</section>` : '');
   }
   function wCard(w) {
     const st = state(w.id, 'W', 'full'), done = st && st.phase === 'done', work = st && st.startedAt && !done;
@@ -111,9 +137,9 @@
     const best = s => { const b = H.filter(e => e.s === s && e.m === 'full' && e.b1 != null).map(e => Math.max(e.b1, e.b2 || 0)); return b.length ? MT.bandTxt(Math.max(...b)) : '–'; };
     const done = new Set(H.filter(e => e.m === 'full').map(e => e.id + e.s)).size, total = cat.reduce((a, t) => a + (t.L ? 1 : 0) + (t.R ? 1 : 0), 0);
     const me = MT.YA() && MT.YA().me(), nm = me && me.name;
-    let cont = null;
-    cat.some(t => ['L', 'R'].some(s => { if (!t[s]) return false; const st = status(t.id, s, 'full'); if (st.k === 'work' || st.k === 'fix') { cont = { t, s, st }; return true; } return false; }));
-    $('#hero').innerHTML = `<div class="ht"><h2>Hi${nm ? ', ' + MT.esc(nm) : ''}!</h2>${cont ? '' : '<p>Pick a book.</p>'}
+    let cont = null; const wk = assigned().some(g => g.left);
+    if (!wk) cat.some(t => ['L', 'R'].some(s => { if (!t[s]) return false; const st = status(t.id, s, 'full'); if (st.k === 'work' || st.k === 'fix') { cont = { t, s, st }; return true; } return false; }));
+    $('#hero').innerHTML = `<div class="ht"><h2>Hi${nm ? ', ' + MT.esc(nm) : ''}!</h2>${cont || wk ? '' : '<p>Pick a book.</p>'}
       ${cont ? `<a class="cont" href="test.html?t=${cont.t.id}&s=${cont.s}&m=full">▶ ${cont.st.btn}: Cam ${cont.t.book} Test ${cont.t.test} ${cont.s === 'L' ? 'Listening' : 'Reading'}</a>` : ''}${window.PUSH ? PUSH.btn() : ''}</div>
       ${svg('248 108', DESK, 'desk')}
       ${done ? `<div class="hs">${[['done', `${done}<small>/${total}</small>`], ['Listening', best('L')], ['Reading', best('R')]].filter(x => x[1] !== '–').map(x => `<div><b>${x[1]}</b><span>${x[0]}</span></div>`).join('')}</div>` : ''}`;
@@ -146,7 +172,7 @@
   function render() {
     document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
     $('#view').innerHTML = tab === 'tests' ? testsView() : tab === 'hist' ? histView() : statsView();
-    hero();
+    $('#week').innerHTML = tab === 'tests' ? weekCard() : ''; hero();
   }
   function who() {
     const YA = MT.YA(), m = YA && YA.me(); if (!m) return;
@@ -168,8 +194,8 @@
   async function boot() {
     const YA = MT.YA();
     if (YA && !YA.me()) await YA.require(MT.YA_OPTS);
-    who(); render(); if (window.PUSH) PUSH.check();
+    who(); render(); loadGiao(); if (window.PUSH) PUSH.check();
   }
-  window.addEventListener('pageshow', () => render()); // back from a test → fresh status
+  window.addEventListener('pageshow', e => { render(); if (e.persisted) loadGiao(); }); // back from a test → fresh status
   boot().then(() => setTimeout(() => document.body.classList.add('drawn'), 1800)); // nét vẽ chỉ chạy 1 lần lúc mở trang
 })();
