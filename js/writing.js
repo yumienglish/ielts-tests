@@ -3,7 +3,7 @@
   'use strict';
   const $ = s => document.querySelector(s);
   const P = new URLSearchParams(location.search);
-  const T = (window.WRITING || []).concat(window.WRITING_HW || []).find(w => w.id === P.get('t')) || (window.WRITING || [])[0];
+  const T = (window.WRITING || []).concat(window.WRITING_HW || [], window.WRITING_WK || []).find(w => w.id === P.get('t')) || (window.WRITING || [])[0];
   if (!T) { document.body.innerHTML = '<p style="padding:2rem">Test not found. <a href="./">All tests</a></p>'; return; }
   const KEY = MT.key(T.id, 'W', 'full'), HW = T.only != null, TK = HW ? [T.only] : [0, 1], // HW = bài về nhà 1 Task (cô 30/12)
     LIMIT = HW ? (T.min ? T.min * 60 : Infinity) : 3600, LM = LIMIT / 60, MIN = [150, 250];
@@ -35,15 +35,23 @@
   }
   const tips = () => HW ? `<div class="wtips"><div class="wplan"><b>Plan first</b>${T.plan.map(x => `<p>${esc(x)}</p>`).join('')}</div>
       <div class="wchk"><b>Checklist</b>${T.chk.map((x, k) => `<label><input type="checkbox" data-ck="${k}"${(S.ck || []).includes(k) ? ' checked' : ''}> <span>${esc(x)}</span></label>`).join('')}</div></div>` : '';
+  /* bài mẫu của bộ 5 tuần (T.x, cô 30/12): chỉ mở sau khi nộp và Task đó viết đủ dài (lấy bài đã nộp gần nhất); làm lại thì ẩn; tài khoản mẫu luôn thấy */
+  const NEED = [100, 170], tester = () => { const m = MT.YA() && MT.YA().me(); return !!m && String(m.user).toLowerCase() === 'thedukeofgamers'; };
+  function model(i) {
+    if (!T.x || !(S.phase === 'done' || tester())) return '';
+    if (!tester() && words(S.t[i]) < NEED[i]) return `<p class="wneed">📖 Write at least ${NEED[i]} words for Task ${i + 1} to open the model answer.</p>`;
+    return `<section class="wmodel"><h3>📖 Model answer</h3>${MT.deobf(T.x, T.id)[i].map(p => `<p>${esc(p)}</p>`).join('')}</section>`;
+  }
+  const src = () => T.note ? `<p class="src">${esc(T.note)}</p>` : '';
   const spend = d => HW && !T.min ? 'No time limit for this one. Take your time.' : `You should spend about ${HW ? T.min : d} minutes on this task.`;
   function promptHtml(i) {
     if (i === 0) return `<h2>Writing Task 1</h2><p class="tm">${spend(20)}</p>
       <div class="box"><p><b>${esc(T.t1.lead)}</b></p><p><b>Summarise the information by selecting and reporting the main features, and make comparisons where relevant.</b></p></div>
-      <p class="tm">Write at least 150 words.</p>${T.img ? `<button type="button" class="wimg" title="Tap to zoom"><img src="${T.img}" alt="${esc(T.kind)}"></button>` : chart(T.t1.chart)}${tips()}<p class="src">${esc(T.note)}</p>`;
+      <p class="tm">Write at least 150 words.</p>${T.img ? `<button type="button" class="wimg" title="Tap to zoom"><img src="${T.img}" alt="${esc(T.kind)}"></button>` : chart(T.t1.chart)}${tips()}${model(0)}${src()}`;
     return `<h2>Writing Task 2</h2><p class="tm">${spend(40)}</p><p>Write about the following topic:</p>
       <div class="box"><p><b><i>${esc(T.t2.topic)}</i></b></p><p><b><i>${esc(T.t2.q)}</i></b></p></div>
       <p>Give reasons for your answer and include any relevant examples from your own knowledge or experience.</p>
-      <p class="tm">Write at least 250 words.</p>${tips()}<p class="src">${esc(T.note)}</p>`;
+      <p class="tm">Write at least 250 words.</p>${tips()}${model(1)}${src()}`;
   }
 
   $('#wq').addEventListener('change', e => { const k = e.target.dataset.ck; if (k == null) return; S.ck = [...$('#wq').querySelectorAll('[data-ck]:checked')].map(x => +x.dataset.ck); save(); });
@@ -139,7 +147,7 @@
       [['Chưa, viết tiếp', 'ghost', null], ['Nộp bài', 'green', doSubmit]]);
   };
   function doSubmit() {
-    S.t[S.cur] = ta.value; S.phase = 'done'; S.at = Date.now(); save(); COACH.bar(false); render(); send();
+    S.t[S.cur] = ta.value; S.phase = 'done'; S.at = Date.now(); save(); COACH.bar(false); if (T.x) show(S.cur); render(); send();
   }
   /* ---------- do it again (cô 27/12): giữ bài cũ để sửa, hoặc viết lại từ đầu; bài đã nộp được cất trong S.past */
   function again() {
@@ -167,7 +175,7 @@
     const tl = hms(S.el) + (LIMIT === Infinity ? ' (không giới hạn giờ)' : S.el > LIMIT ? ` (giới hạn ${LM} phút → QUÁ GIỜ ${Math.ceil((S.el - LIMIT) / 60)} phút)` : ` (giới hạn ${LM} phút – trong giờ)`) + (HW ? `\nChecklist: ${(S.ck || []).length}/${T.chk.length} mục em đã tự tích` : `\nTask 1: ${hms((S.tt || [0])[0])} · Task 2: ${hms((S.tt || [0, 0])[1])}`) + `\nChế độ: ${COACH.MODES[S.md] || COACH.MODES.real}` + (S.md === 'coach' ? `\nLời nhắc: ${(S.nd || []).filter(x => !x[3]).map(x => `${COACH.NAMES[x[0]] || x[0]} (phút ${Math.floor(x[1] / 60)})`).join(', ') || 'không có'}${S.off ? ' · em đã tắt nhắc' : ''}` : '');
     const secs = ['Task 1', 'Task 2'];
     return {
-      app: 'btvn', mailNow: true, unit: 'IELTS Mock', title: `${HW ? `IELTS Writing – BTVN ${T.name} – ${T.kind}` : `IELTS Mock – Writing ${T.date} – Task 1 + Task 2`}${S.redo ? ` – LÀM LẠI lần ${S.redo + 1}` : ''}`, name: m.name || '', cls: m.cls || '', redo: S.redo || 0,
+      app: 'btvn', mailNow: true, unit: 'IELTS Mock', title: `${HW ? `IELTS Writing – BTVN ${T.name} – ${T.kind}` : `${T.wk ? `IELTS Writing – Tuần ${T.wk}` : `IELTS Mock – Writing ${T.date}`} – Task 1 + Task 2`}${S.redo ? ` – LÀM LẠI lần ${S.redo + 1}` : ''}`, name: m.name || '', cls: m.cls || '', redo: S.redo || 0,
       attempt: 1, canRetry: false, startedAt: S.startedAt ? new Date(S.startedAt).toISOString() : null, submittedAt: new Date(S.at).toISOString(),
       timeTakenSec: S.el, leaves: S.leaves, score: 0, total: 0,
       sections: secs.map((id, i) => TK.includes(i) && ({ id, title: `${id} · ${n[i]} words (cần ${MIN[i]}+)`, score: 0, total: 1, pending: true })).filter(Boolean),
@@ -200,7 +208,7 @@
     ta.readOnly = done; $('#submit').hidden = done; document.body.classList.toggle('done', done);
     const d = $('#wdone'); d.hidden = !done;
     if (done) d.innerHTML = S.sent || P.has('nosend')
-      ? '✅ <b>Submitted.</b> Your teacher will mark your writing and give you feedback.'
+      ? '✅ <b>Submitted.</b> Your teacher will mark your writing and give you feedback.' + (T.x ? ' 📖 The model answer is under the question.' : '')
       : '⏳ <b>Submitted</b> – sending to your teacher…';
     const r = $('#wredo'); r.hidden = !done;
     const o = $('#wold'); o.hidden = !(S.past && S.past.length);
