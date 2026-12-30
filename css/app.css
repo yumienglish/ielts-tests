@@ -363,7 +363,7 @@ body.lobby{background:#f4f3fb radial-gradient(#dcdaf0 1.1px,transparent 1.3px) 0
 @media (max-width:900px){.wk{gap:.9rem 1.1rem}.wbt{flex:1 1 100%}}
 @media (max-width:560px){.wk{padding:.9rem;border-radius:16px;box-shadow:0 0 0 4px #ffe3a8}.wcv{flex-basis:4.3rem;height:5.4rem}.wcv small{font-size:.88rem}.wcv b{font-size:1.9rem}.wti h2{font-size:1.65rem}.wbt{gap:.6rem}.wb{min-height:4.4rem;padding:.5rem .4rem;gap:.45rem}.wb .ic{width:24px;height:24px}.wb b{font-size:1.08rem}.wb small{font-size:.94rem}.bkv .wkt{font-size:.82rem;padding:.3rem .4rem}.tt.wkon>b{flex:1 0 100%}}
 /* ✍️ bài về nhà Writing (cô 30/12) */
-.hwh{margin:1.1rem 0 .5rem;font-size:1.15rem}.pan.hw{grid-template-columns:repeat(5,1fr);margin-bottom:1rem}.pan.hw .tt{align-self:stretch;align-content:flex-start}.pan.hw .hk{flex:1 0 100%;margin-top:-.3rem}.pan.hw .ex{animation:none}
+.hwh{margin:1.1rem 0 .5rem;font-size:1.15rem}.hwh small{display:inline-block;margin-left:.8rem;font-weight:600;font-size:1rem;color:#4a5568}.hst{font-style:normal;color:#b86e00;line-height:0}@media (max-width:560px){.hwh small{display:block;margin:.1rem 0 0}}.pan.hw{grid-template-columns:repeat(5,1fr);margin-bottom:1rem}.pan.hw .tt{align-self:stretch;align-content:flex-start}.pan.hw .hk{flex:1 0 100%;margin-top:-.3rem}.pan.hw .ex{animation:none}
 .pan.hw .fu.done{background:#e3f4ea;color:#17694a}.pan.hw .fu.work{background:#e9e7fa;color:#453c8d}.wti h2.lg{white-space:normal;font-size:1.9rem}
 @media (max-width:900px){.pan.hw{grid-template-columns:repeat(3,1fr)}}
 @media (max-width:560px){.pan.hw{grid-template-columns:1fr 1fr}.pan.hw .tt>b{flex:1 0 100%}.pan.hw .tt>b .wkt{display:inline-block;margin:.2rem 0 0 .4rem}.pan.hw .tt>b{white-space:normal}.wti h2.lg{font-size:1.35rem}}
