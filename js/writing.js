@@ -3,10 +3,11 @@
   'use strict';
   const $ = s => document.querySelector(s);
   const P = new URLSearchParams(location.search);
-  const T = (window.WRITING || []).find(w => w.id === P.get('t')) || (window.WRITING || [])[0];
+  const T = (window.WRITING || []).concat(window.WRITING_HW || []).find(w => w.id === P.get('t')) || (window.WRITING || [])[0];
   if (!T) { document.body.innerHTML = '<p style="padding:2rem">Test not found. <a href="./">All tests</a></p>'; return; }
-  const KEY = MT.key(T.id, 'W', 'full'), LIMIT = 3600, MIN = [150, 250];
-  let S = MT.get(KEY) || { t: ['', ''], el: 0, startedAt: null, phase: 'work', cur: 0, leaves: 0, at: null, sent: false, warned: false };
+  const KEY = MT.key(T.id, 'W', 'full'), HW = T.only != null, TK = HW ? [T.only] : [0, 1], // HW = bài về nhà 1 Task (cô 30/12)
+    LIMIT = HW ? (T.min ? T.min * 60 : Infinity) : 3600, LM = LIMIT / 60, MIN = [150, 250];
+  let S = MT.get(KEY) || { t: ['', ''], el: 0, startedAt: null, phase: 'work', cur: TK[0], leaves: 0, at: null, sent: false, warned: false };
 
   const save = () => MT.set(KEY, S);
   const words = s => (String(s).trim().match(/\S+/g) || []).filter(w => /[A-Za-z0-9]/.test(w)).length;
@@ -32,16 +33,22 @@
     return `<div class="chart"><h3>${esc(ch.title)}</h3><div class="pies">${ch.series.map(s => pie(s, ch)).join('')}</div>
       <ul class="leg">${ch.cats.map((c, i) => `<li><i style="background:${ch.colors[i]}"></i>${esc(c)}</li>`).join('')}</ul></div>`;
   }
+  const tips = () => HW ? `<div class="wtips"><div class="wplan"><b>Plan first</b>${T.plan.map(x => `<p>${esc(x)}</p>`).join('')}</div>
+      <div class="wchk"><b>Checklist</b>${T.chk.map((x, k) => `<label><input type="checkbox" data-ck="${k}"${(S.ck || []).includes(k) ? ' checked' : ''}> <span>${esc(x)}</span></label>`).join('')}</div></div>` : '';
+  const spend = d => HW && !T.min ? 'No time limit for this one. Take your time.' : `You should spend about ${HW ? T.min : d} minutes on this task.`;
   function promptHtml(i) {
-    if (i === 0) return `<h2>Writing Task 1</h2><p class="tm">You should spend about 20 minutes on this task.</p>
+    if (i === 0) return `<h2>Writing Task 1</h2><p class="tm">${spend(20)}</p>
       <div class="box"><p><b>${esc(T.t1.lead)}</b></p><p><b>Summarise the information by selecting and reporting the main features, and make comparisons where relevant.</b></p></div>
-      <p class="tm">Write at least 150 words.</p>${chart(T.t1.chart)}<p class="src">${esc(T.note)}</p>`;
-    return `<h2>Writing Task 2</h2><p class="tm">You should spend about 40 minutes on this task.</p><p>Write about the following topic:</p>
+      <p class="tm">Write at least 150 words.</p>${T.img ? `<button type="button" class="wimg" title="Tap to zoom"><img src="${T.img}" alt="${esc(T.kind)}"></button>` : chart(T.t1.chart)}${tips()}<p class="src">${esc(T.note)}</p>`;
+    return `<h2>Writing Task 2</h2><p class="tm">${spend(40)}</p><p>Write about the following topic:</p>
       <div class="box"><p><b><i>${esc(T.t2.topic)}</i></b></p><p><b><i>${esc(T.t2.q)}</i></b></p></div>
       <p>Give reasons for your answer and include any relevant examples from your own knowledge or experience.</p>
-      <p class="tm">Write at least 250 words.</p><p class="src">${esc(T.note)}</p>`;
+      <p class="tm">Write at least 250 words.</p>${tips()}<p class="src">${esc(T.note)}</p>`;
   }
 
+  $('#wq').addEventListener('change', e => { const k = e.target.dataset.ck; if (k == null) return; S.ck = [...$('#wq').querySelectorAll('[data-ck]:checked')].map(x => +x.dataset.ck); save(); });
+  $('#wq').addEventListener('click', e => { const b = e.target.closest('.wimg'); if (!b) return; const z = document.createElement('div'); z.className = 'wzoom'; z.innerHTML = `<img src="${T.img}" alt=""><button type="button" class="btn">Close</button>`; z.onclick = () => z.remove(); document.body.appendChild(z); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { const z = $('.wzoom'); if (z) z.remove(); } });
   /* ---------- tabs, editor, word count */
   const ta = $('#wt');
   function counts() {
@@ -67,7 +74,7 @@
   }
   function coachTick() {
     S.tt = S.tt || [0, 0]; S.tt[S.cur]++; quiet++;
-    const nd = S.nd || [], m = COACH.WT.find(x => x[1] === S.cur && S.el >= x[0] * 60 && S.el < x[0] * 60 + 60 && !nd.some(y => y[0] === 'm' + x[0]));
+    const nd = S.nd || [], m = (LIMIT === Infinity ? [] : COACH.WT).find(x => { const at = x[0] * 60 - (S.cur && HW ? 3600 - LIMIT : 0); return x[1] === S.cur && S.el >= at && S.el < at + 60 && !nd.some(y => y[0] === 'm' + x[0]); });
     if (m) nudge('m' + m[0], null, true);
     else if (S.el >= 300 && S.el < 400 && S.el - tipAt > 30 && !nd.some(x => x[0] === 'focus') && COACH.FOCUS.when()) nudge('focus', null, true);
     else if (quiet === 150) nudge(S.cur ? 'w2' : 'w1');
@@ -77,7 +84,7 @@
     COACH.bar(S.phase === 'work' && S.md === 'coach', S.off);
     if (S.phase !== 'work' || S.md) return;
     if (S.startedAt) { S.md = 'real'; save(); return; }
-    S.md = await COACH.choose(); save(); COACH.bar(S.md === 'coach'); COACH.tour([[COACH.HI[S.md], 'hi']].concat(S.md === 'coach' ? [[COACH.line('focus'), 'focus', COACH.FOCUS]] : [])); ta.focus();
+    S.md = HW ? 'coach' : await COACH.choose(); save(); COACH.bar(S.md === 'coach'); COACH.tour([[COACH.HI[S.md], 'hi']].concat(S.md === 'coach' ? [[COACH.line('focus'), 'focus', COACH.FOCUS]] : [])); if (!HW || innerWidth > 820) ta.focus(); // điện thoại: thấy đề trước
   }
   ta.addEventListener('input', () => {
     if (S.phase === 'done') return;
@@ -88,7 +95,7 @@
   });
   ta.addEventListener('paste', e => { e.preventDefault(); toast('Please type your answer yourself – pasting is turned off.'); });
 
-  /* ---------- timer (relaxed: 60' only warns) */
+  /* ---------- timer (relaxed: only warns) */
   function clock() {
     const c = $('#timer'); c.textContent = '🕓 ' + hms(S.el) + (S.el > LIMIT ? ` (+${hms(S.el - LIMIT).slice(3)})` : '');
     c.classList.toggle('late', S.el > LIMIT);
@@ -99,7 +106,7 @@
     if (S.el % 10 === 0) save();
     if (S.el >= LIMIT && !S.warned) {
       S.warned = true; save();
-      modal('⏰ <b>Hết giờ</b> (60 phút).<small>Em có thể nộp luôn hoặc viết tiếp (đồng hồ vẫn chạy, màu đỏ).</small>',
+      modal(`⏰ <b>Hết giờ</b> (${LM} phút).<small>Em có thể nộp luôn hoặc viết tiếp (đồng hồ vẫn chạy, màu đỏ).</small>`,
         [['Làm tiếp', 'ghost', null], ['Nộp luôn', 'green', doSubmit]]);
     }
   }, 1000);
@@ -127,7 +134,7 @@
     if (!n[0] && !n[1]) { toast('Write your answers first.'); return; }
     const last = S.past && S.past[S.past.length - 1];
     if (last && last.t.every((x, i) => x.trim() === S.t[i].trim())) { toast('This is the same as your last answer. Change something first.'); return; }
-    const warn = [0, 1].filter(i => n[i] < MIN[i]).map(i => `Task ${i + 1}: ${n[i]} từ (cần ít nhất ${MIN[i]})`);
+    const warn = TK.filter(i => n[i] < MIN[i]).map(i => `Task ${i + 1}: ${n[i]} từ (cần ít nhất ${MIN[i]})`);
     modal(`Em chắc chắn muốn nộp bài chưa?${warn.length ? `<small>⚠️ ${warn.join(' · ')}</small>` : ''}<small>Nộp xong vẫn làm lại được (nút Do it again).</small>`,
       [['Chưa, viết tiếp', 'ghost', null], ['Nộp bài', 'green', doSubmit]]);
   };
@@ -143,12 +150,12 @@
   }
   function restart(keep) {
     const past = (S.past || []).concat([{ t: S.t.slice(), at: S.at, el: S.el }]).slice(-3);
-    S = { t: keep ? S.t.slice() : ['', ''], el: 0, startedAt: null, phase: 'work', cur: 0, leaves: 0, at: null, sent: false, warned: false, redo: (S.redo || 0) + 1, past };
-    away = false; sendState = ''; sendUi(); save(); show(0); render(); ta.focus(); pickMode();
+    S = { t: keep ? S.t.slice() : ['', ''], el: 0, startedAt: null, phase: 'work', cur: TK[0], leaves: 0, at: null, sent: false, warned: false, redo: (S.redo || 0) + 1, past };
+    away = false; sendState = ''; sendUi(); save(); show(TK[0]); render(); ta.focus(); pickMode();
   }
   function viewPast() {
     const n0 = (S.redo || 0) - S.past.length + 1;
-    modal(`<div class="wpast">${S.past.map((p, k) => `<h3>Answer ${n0 + k} · ${new Date(p.at).toLocaleDateString('en-GB')}</h3>${p.t.map((x, i) => `<h4>Task ${i + 1} (${words(x)} words)</h4><p>${esc(x.trim() || '–')}</p>`).join('')}`).reverse().join('')}</div>`, [['Close', 'green', null]]);
+    modal(`<div class="wpast">${S.past.map((p, k) => `<h3>Answer ${n0 + k} · ${new Date(p.at).toLocaleDateString('en-GB')}</h3>${p.t.map((x, i) => !TK.includes(i) ? '' : `<h4>Task ${i + 1} (${words(x)} words)</h4><p>${esc(x.trim() || '–')}</p>`).join('')}`).reverse().join('')}</div>`, [['Close', 'green', null]]);
   }
   function chunks(label, text) {
     const t = text.trim() || '(bỏ trống)', out = [];
@@ -157,15 +164,15 @@
   }
   function payload() {
     const m = (MT.YA() && MT.YA().me()) || {}, n = [0, 1].map(i => words(S.t[i]));
-    const tl = hms(S.el) + (S.el > LIMIT ? ` (giới hạn 60 phút → QUÁ GIỜ ${Math.ceil((S.el - LIMIT) / 60)} phút)` : ' (giới hạn 60 phút – trong giờ)') + `\nTask 1: ${hms((S.tt || [0])[0])} · Task 2: ${hms((S.tt || [0, 0])[1])}\nChế độ: ${COACH.MODES[S.md] || COACH.MODES.real}` + (S.md === 'coach' ? `\nLời nhắc: ${(S.nd || []).filter(x => !x[3]).map(x => `${COACH.NAMES[x[0]] || x[0]} (phút ${Math.floor(x[1] / 60)})`).join(', ') || 'không có'}${S.off ? ' · em đã tắt nhắc' : ''}` : '');
+    const tl = hms(S.el) + (LIMIT === Infinity ? ' (không giới hạn giờ)' : S.el > LIMIT ? ` (giới hạn ${LM} phút → QUÁ GIỜ ${Math.ceil((S.el - LIMIT) / 60)} phút)` : ` (giới hạn ${LM} phút – trong giờ)`) + (HW ? `\nChecklist: ${(S.ck || []).length}/${T.chk.length} mục em đã tự tích` : `\nTask 1: ${hms((S.tt || [0])[0])} · Task 2: ${hms((S.tt || [0, 0])[1])}`) + `\nChế độ: ${COACH.MODES[S.md] || COACH.MODES.real}` + (S.md === 'coach' ? `\nLời nhắc: ${(S.nd || []).filter(x => !x[3]).map(x => `${COACH.NAMES[x[0]] || x[0]} (phút ${Math.floor(x[1] / 60)})`).join(', ') || 'không có'}${S.off ? ' · em đã tắt nhắc' : ''}` : '');
     const secs = ['Task 1', 'Task 2'];
     return {
-      app: 'btvn', mailNow: true, unit: 'IELTS Mock', title: `IELTS Mock – Writing ${T.date} – Task 1 + Task 2${S.redo ? ` – LÀM LẠI lần ${S.redo + 1}` : ''}`, name: m.name || '', cls: m.cls || '', redo: S.redo || 0,
+      app: 'btvn', mailNow: true, unit: 'IELTS Mock', title: `${HW ? `IELTS Writing – BTVN ${T.name} – ${T.kind}` : `IELTS Mock – Writing ${T.date} – Task 1 + Task 2`}${S.redo ? ` – LÀM LẠI lần ${S.redo + 1}` : ''}`, name: m.name || '', cls: m.cls || '', redo: S.redo || 0,
       attempt: 1, canRetry: false, startedAt: S.startedAt ? new Date(S.startedAt).toISOString() : null, submittedAt: new Date(S.at).toISOString(),
       timeTakenSec: S.el, leaves: S.leaves, score: 0, total: 0,
-      sections: secs.map((id, i) => ({ id, title: `${id} · ${n[i]} words (cần ${MIN[i]}+)`, score: 0, total: 1, pending: true })),
-      items: secs.map((id, i) => ({ sec: id, n: id, q: i ? T.t2.topic + ' ' + T.t2.q : T.t1.lead, ans: `${n[i]} words – bài viết ở dưới`, correct: 'cô chấm', ok: null })),
-      extras: [{ label: '⏱ Thời gian làm', text: tl }].concat(chunks(`Task 1 (${n[0]} words)`, S.t[0]), chunks(`Task 2 (${n[1]} words)`, S.t[1])).slice(0, 10),
+      sections: secs.map((id, i) => TK.includes(i) && ({ id, title: `${id} · ${n[i]} words (cần ${MIN[i]}+)`, score: 0, total: 1, pending: true })).filter(Boolean),
+      items: secs.map((id, i) => TK.includes(i) && ({ sec: id, n: id, q: i ? T.t2.topic + ' ' + T.t2.q : T.t1.lead, ans: `${n[i]} words – bài viết ở dưới`, correct: 'cô chấm', ok: null })).filter(Boolean),
+      extras: [{ label: '⏱ Thời gian làm', text: tl }].concat(...TK.map(i => chunks(`Task ${i + 1} (${n[i]} words)`, S.t[i]))).slice(0, 10),
     };
   }
   let sending = false, sendState = '';
@@ -203,9 +210,10 @@
   $('#wredo').onclick = again; $('#wold').onclick = viewPast;
 
   async function boot() {
-    $('#tTitle').textContent = `IELTS Writing · ${T.title}`; document.title = `IELTS Writing – ${T.date}`;
+    T.title = T.title || `${T.name} · ${T.kind}`; $('#tTitle').textContent = `IELTS Writing · ${T.title}`; document.title = `IELTS Writing – ${T.date || T.name}`;
+    document.body.classList.toggle('one', HW); if (HW) $('#wtabs').hidden = true;
     const YA = MT.YA(); if (YA && !YA.me()) await YA.require(MT.YA_OPTS);
-    show(S.cur || 0); render();
+    show(HW ? T.only : S.cur || 0); render();
     if (S.phase === 'done' && !S.sent) send();
     pickMode();
     if (P.has('again') && S.phase === 'done' && S.sent) again();

@@ -60,6 +60,7 @@
   function assigned() {
     const o = [];
     Object.keys(GIAO || {}).forEach(c => { if (inCls([c])) (GIAO[c] || []).forEach(g => {
+      const w = g.s === 'W' && (window.WRITING_HW || []).find(x => x.id === g.id); if (w) { if (!o.some(x => x.t === w)) { const st = wst(w.id); o.push({ c, t: w, w, L: [{ s: 'W', st }], due: g.due, left: st.k === 'done' ? 0 : 1 }); } return; }
       const t = (window.CATALOG || []).find(x => x.id === g.id); if (!t) return;
       const L = ['L', 'R'].filter(s => String(g.s || 'LR').includes(s) && t[s]).map(s => ({ s, st: status(t.id, s, 'full') }));
       const o2 = o.find(x => x.t === t); if (L.length && !o2) o.push({ c, t, L, due: g.due, left: L.filter(x => x.st.k !== 'done').length });
@@ -69,20 +70,27 @@
   const wkNow = () => { const Q = assigned().filter(g => g.left); return isTester() ? Q : Q.slice(0, 1); }; // chỉ 1 đề mang nhãn, đề sau chờ
   const isWk = id => wkNow().some(g => g.t.id === id);
   function weekCard() {
-    const A = assigned(), Q = A.filter(g => g.left), P = wkNow(), nx = isTester() ? null : Q[1], t2 = g => `Cam ${g.t.book} Test ${g.t.test}`;
+    const A = assigned(), Q = A.filter(g => g.left), P = wkNow(), nx = isTester() ? null : Q[1], t2 = g => g.w ? `${MT.esc(g.w.name)} · ${MT.esc(g.w.kind)}` : `Cam ${g.t.book} Test ${g.t.test}`;
     if (!A.length) return '';
     if (!P.length) return `<div class="wkok">✓ This week: ${t2(A[A.length - 1])} done</div>`;
     return P.map(g => {
       const due = /^\d{4}-\d\d-\d\d$/.test(g.due || '') ? `<span class="wdue">Due ${+g.due.slice(8)}/${+g.due.slice(5, 7)}</span>` : '';
-      return `<section class="wk" aria-label="This week"><div class="wcv b${g.t.book}" aria-hidden="true"><small>Cam</small><b>${g.t.book}</b></div>
-        <div class="wti"><span class="wtag">This week</span>${due}${isTester() ? `<span class="wdue">${MT.esc(g.c)}</span>` : ''}<h2>${t2(g)}</h2></div>
-        <div class="wbt">${g.L.map(({ s, st }) => `<a class="wb ${st.k}" href="test.html?t=${g.t.id}&s=${s}&m=full">${ic(s)}<span><b>${s === 'L' ? 'Listening' : 'Reading'}</b><small>${{ new: 'Start', work: 'Continue', fix: st.badge.replace('🔁 ', ''), done: st.badge }[st.k]}</small></span></a>`).join('')}</div>${nx ? `<p class="wnx">Next: ${t2(nx)}</p>` : ''}</section>`;
+      return `<section class="wk" aria-label="This week"><div class="wcv ${g.w ? 'b18' : 'b' + g.t.book}" aria-hidden="true">${g.w ? `<small>Task</small><b>${g.w.only + 1}</b>` : `<small>Cam</small><b>${g.t.book}</b>`}</div>
+        <div class="wti"><span class="wtag">This week</span>${due}${isTester() ? `<span class="wdue">${MT.esc(g.c)}</span>` : ''}<h2${g.w ? ' class="lg"' : ''}>${t2(g)}</h2></div>
+        <div class="wbt">${g.L.map(({ s, st }) => `<a class="wb ${st.k}" href="${s === 'W' ? `writing.html?t=${g.t.id}` : `test.html?t=${g.t.id}&s=${s}&m=full`}">${ic(s)}<span><b>${{ L: 'Listening', R: 'Reading', W: 'Writing' }[s]}</b><small>${{ new: 'Start', work: 'Continue', fix: st.badge.replace('🔁 ', ''), done: st.badge }[st.k]}</small></span></a>`).join('')}</div>${nx ? `<p class="wnx">Next: ${t2(nx)}</p>` : ''}</section>`;
     }).join('');
   }
   function bookCard(b, L) {
     const all = L.reduce((a, t) => a + (t.L ? 1 : 0) + (t.R ? 1 : 0), 0), done = L.reduce((a, t) => a + ['L', 'R'].filter(s => t[s] && status(t.id, s, 'full').k === 'done').length, 0), on = openBook === b;
     return `<button type="button" class="bkv b${b}" data-b="${b}" aria-expanded="${on}" aria-label="Cambridge ${b}${done ? `, ${done} of ${all} done` : ''}"><small>Cam</small><b>${b}</b>${svg('120 84', DOO[b] || DOO[17], 'doo')}${done ? `<i class="rib" title="${done}/${all} done">${done}/${all}</i>` : ''}${L.some(t => isWk(t.id)) ? '<i class="wkt">This week</i>' : ''}</button>` +
       (on ? `<section class="pan b${b}" aria-label="Cambridge ${b}">${L.map(t => `<div class="tt${isWk(t.id) ? ' wkon' : ''}"><b>Test ${t.test}${isWk(t.id) ? '<i class="wkt">This week</i>' : ''}</b>${['L', 'R'].filter(s => t[s]).map(s => cell(t, s)).join('')}${['L', 'R'].filter(s => openRow === t.id + s).map(s => drawer(t, s)).join('')}</div>`).join('')}</section>` : '');
+  }
+  /* ✍️ bài về nhà Writing 1 Task (cô 30/12): dữ liệu WRITING_HW, lớp WRITING_HW_CLASSES */
+  function wst(id) { const st = state(id, 'W', 'full'); return st && st.phase === 'done' ? { k: 'done', badge: '✓ Submitted' } : st && st.startedAt ? { k: 'work', badge: 'In progress' } : { k: 'new', badge: 'New' }; }
+  function hwShelf() {
+    const A = window.WRITING_HW || [], G = assigned().filter(g => g.w).map(g => g.w), all = inCls(window.WRITING_HW_CLASSES || []), L = A.filter(w => all || G.includes(w)); if (!L.length) return '';
+    return [0, 1].map(k => { const M = L.filter(w => w.only === k); return M.length ? `<h3 class="hwh">Homework · Task ${k + 1}</h3><section class="pan hw ${k ? 'b17' : 'b18'}" aria-label="Homework Task ${k + 1}">${M.map(w => { const s = wst(w.id), on = isWk(w.id);
+      return `<div class="tt${on ? ' wkon' : ''}"><b>${MT.esc(w.name)}${on ? '<i class="wkt">This week</i>' : ''}</b><span class="hk">${MT.esc(w.kind)}</span><div class="ex"><a class="fu ${s.k}" href="writing.html?t=${w.id}" aria-label="${MT.esc(w.name)}, ${MT.esc(w.kind)}">${{ new: 'Start', work: 'Continue', done: s.badge }[s.k]}</a></div></div>`; }).join('')}</section>` : ''; }).join('');
   }
   function wCard(w) {
     const st = state(w.id, 'W', 'full'), done = st && st.phase === 'done', work = st && st.startedAt && !done;
@@ -126,7 +134,7 @@
     if (skill === 'S' && !canSpeak()) skill = 'L';
     if (skill === 'S') return `<div class="tool">${SEG()}</div>${sShelf()}
       <p class="note how">Forecast Q1 2027 · Your full test goes to your teacher.</p>`;
-    if (skill === 'W') return `<div class="tool">${SEG()}</div><div class="grid">${(window.WRITING || []).map(wCard).join('') + dCard() || '<p class="empty">No writing tests yet.</p>'}</div>`;
+    if (skill === 'W') return `<div class="tool">${SEG()}</div>${hwShelf()}<div class="grid">${(window.WRITING || []).map(wCard).join('') + dCard() || '<p class="empty">No writing tests yet.</p>'}</div>`;
     const cat = window.CATALOG || [];
     if (!cat.length) return '<p class="empty">No tests yet.</p>';
     const books = [...new Set(cat.map(t => t.book))].sort((a, b) => b - a);
