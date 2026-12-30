@@ -195,6 +195,9 @@
     const YA = MT.YA();
     if (YA && !YA.me()) await YA.require(MT.YA_OPTS);
     who(); render(); loadGiao(); if (window.PUSH) PUSH.check();
+    // cô 30/12: cô đổi lớp cho em → yumi-auth tải lớp mới sau khi trang đã vẽ; thấy đổi thì vẽ lại, em không phải đăng nhập lại
+    const cls = () => String((YA && YA.me() || {}).cls || ''); let c = cls(), n = 0;
+    const t = setInterval(() => { if (cls() && cls() !== c) { c = cls(); who(); render(); } if (++n >= 20) clearInterval(t); }, 1000);
   }
   window.addEventListener('pageshow', e => { render(); if (e.persisted) loadGiao(); }); // back from a test → fresh status
   boot().then(() => setTimeout(() => document.body.classList.add('drawn'), 1800)); // nét vẽ chỉ chạy 1 lần lúc mở trang
