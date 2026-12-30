@@ -28,15 +28,16 @@
       <div class="uni"><div class="roof">${L}/${N}</div>${C.packs.map((t, k) => `<div class="fl"><div class="ft"><span>${esc(t)}</span><span>${pack(k).filter(learned).length}/${PK}</span></div><div class="ws">${pack(k).map(i => `<button class="w l${learned(i) ? S.ph[i].lv : 0}${due(i) ? ' due' : ''}" data-i="${i}" aria-label="Phrase ${i + 1}"></button>`).join('')}</div></div>`).join('')}<div class="base"></div></div><div class="ground"></div></div>
       <div class="acts">${D ? `<button class="btn y" id="rev">🔁 Review ${D} phrase${D > 1 ? 's' : ''}</button>` : ''}
       ${nx >= 0 ? `<button class="btn${D ? ' g' : ''}" id="learn">▶ Learn ${left} phrases<small>${esc(C.packs[nx])}</small></button>` : ''}
-      ${L >= PK ? `<div class="two"><button class="btn g" id="fast">⚡ 60 seconds<small>best: ${S.best}</small></button><button class="btn g" id="essay"${L < N ? ' disabled' : ''}>📝 Full essay<small>${L < N ? 'learn all 24 first' : S.fin ? `best: ${S.fin}/${N}` : 'fill in 24 phrases'}</small></button></div>` : ''}
+      ${L >= PK || MT.tester() ? `<div class="two"><button class="btn g" id="fast">⚡ 60 seconds<small>best: ${S.best}</small></button><button class="btn g" id="essay"${L < N && !MT.tester() ? ' disabled' : ''}>📝 Full essay<small>${L < N ? 'learn all 24 first' : S.fin ? `best: ${S.fin}/${N}` : 'fill in 24 phrases'}</small></button></div>` : ''}
       <p>${!L ? 'Learn a phrase. Light a window.' : gold === N ? '🏆 All 24 phrases are in your long-term memory!' : D ? 'Red windows need a review today.' : nd ? `Next review: ${nd === 1 ? 'tomorrow' : `in ${nd} days`}.` : ''}</p></div>`;
     $('#mute').onclick = () => { MT.set('ielts-drill-mute', mute() ? 0 : 1); home(); };
     if (D) $('#rev').onclick = () => play(ids.filter(due), true);
     if (nx >= 0) $('#learn').onclick = () => play(pack(nx).filter(i => !learned(i)), false);
     if ($('#fast')) { $('#fast').onclick = fast; $('#essay').onclick = essay; }
-    app.querySelectorAll('.w').forEach(b => b.onclick = () => { const i = +b.dataset.i, x = PH[i]; if (!learned(i)) return;
+    app.querySelectorAll('.w').forEach(b => b.onclick = () => { const i = +b.dataset.i, x = PH[i]; if (!learned(i) && !MT.tester()) return;
       const d = document.createElement('div'); d.className = 'pop'; d.innerHTML = `<div><h3>${esc(x.p)} <button class="spk">🔊</button></h3><b>${esc(x.vn)}</b><p>${full(x.a)}</p><button class="btn">Close</button></div>`;
       d.onclick = e => { if (e.target.closest('.spk')) say(x.p); else if (e.target === d || e.target.closest('.btn')) d.remove(); }; document.body.appendChild(d); });
+    if (MT.tester()) app.insertAdjacentHTML('beforeend', `<div class="end" id="tAll"><h1>👁 All ${N} phrases</h1>${C.packs.map((t, k) => `<h3>${esc(t)}</h3><ul class="lst">${pack(k).map(i => `<li><b>${esc(PH[i].p)}</b><small>${esc(PH[i].vn)}</small><small>${full(PH[i].a)}</small>${PH[i].b !== PH[i].a ? `<small>${full(PH[i].b)}</small>` : ''}</li>`).join('')}</ul>`).join('')}</div>`); // 👁 tester: mọi cụm + câu (cô 30/12)
     scrollTo(0, 0);
   }
 

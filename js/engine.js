@@ -17,7 +17,7 @@
   const fresh = old => ({ v: 1, sid: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), startedAt: null, el: 0, el2: 0,
     ans: {}, phase: 'work', r1: null, r2: null, retryAt: null, leaves: 0, leaves2: 0, cur: 0, au: { i: 0, t: 0 }, started: false,
     sent1: false, sent2: false, redo: old ? (old.redo || 0) + 1 : 0, toUp: false });
-  const save = () => MT.set(KEY, S);
+  const save = () => { if (!window.T_VIEW) MT.set(KEY, S); };
   const sec = () => SEC || (SEC = MT.deobf(D.x, ID + SK));
   const secPart = i => sec().parts[PARTS[i].idx];
   const hms = s => { s = Math.max(0, Math.round(s || 0)); return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(x => String(x).padStart(2, '0')).join(':'); };
@@ -67,7 +67,9 @@
     document.title = full + ' – IELTS Mock Tests';
     $('#tTitle').textContent = full + (MODE === 'full' ? '' : ` · ${MT.modeName(SK, MODE)}`);
     const fs = parseFloat(localStorage.getItem('ielts-mt-fs-dev')); if (fs) document.documentElement.style.setProperty('--fs', fs + 'px');
-    setupChrome(); setupAudio(); buildAll(); setupHighlight(); setInterval(tick, 1000); showTime(); await pickMode(); watchHello();
+    setupChrome(); setupAudio(); buildAll(); setupHighlight(); setInterval(tick, 1000); showTime();
+    if (MT.tester()) MT.testerKit(() => YumiTester.button(() => { const c = JSON.parse(JSON.stringify(S)); if (c.phase !== 'done') { c.r1 = Object.assign(grade(c.ans), { el: c.el, leaves: 0, startedAt: c.startedAt, fl: [] }); c.r2 = null; c.phase = 'done'; c.sent1 = true; } S = c; if (au) au.pause(); rebuild(); }, () => S.phase !== 'done', 150));
+    await pickMode(); watchHello();
     if ((S.r1 && !S.sent1) || (S.r2 && !S.sent2)) send();
   }
 
@@ -432,12 +434,12 @@
     COACH.tip(COACH.line(kind, v), kind, kind === 'focus' ? FOCUS : free ? null : { off: () => { W().off = true; save(); } }); return true;
   }
   async function pickMode() { // full test mới mở: chọn chế độ rồi đồng hồ mới chạy. Bài làm dở từ trước khi có chức năng này = không nhắc
-    if (!FULL || S.phase !== 'work' || S.md) return;
+    if (!FULL || S.phase !== 'work' || S.md) return; if (MT.tester()) { S.md = 'real'; return; }
     if (S.el > 5 || S.started) { S.md = 'real'; save(); return; }
     choosing = true; S.md = await COACH.choose(); choosing = false; lastAct = Date.now(); save(); COACH.bar(coaching());
   }
   function watchHello() {
-    if (S.phase !== 'work' || S.hi || S.el > 5) return; S.hi = 1; save();
+    if (S.phase !== 'work' || S.hi || S.el > 5 || MT.tester()) return; S.hi = 1; save();
     const H = COACH.HI, on = coaching(); // từng dòng một, ở trên cùng
     COACH.tour([[on ? H.coach : H.real, 'hi']].concat(on ? [[COACH.line('focus'), 'focus', FOCUS]] : [], [[H.flag, 'flag']]));
   }
@@ -490,7 +492,7 @@
       S.phase = S.r1.score === S.r1.total ? 'done' : 'r1';
       addHist(); save(); rebuild(); send(); showResult();
     } else if (S.phase === 'retry') {
-      if (!fixedCount()) { await modal('Em chưa sửa câu sai nào. Sửa ít nhất 1 câu rồi nộp lần 2 nhé!', null, 'OK'); return; }
+      if (!fixedCount() && !MT.tester()) { await modal('Em chưa sửa câu sai nào. Sửa ít nhất 1 câu rồi nộp lần 2 nhé!', null, 'OK'); return; }
       if (!await modal(`Nộp bài lần 2?${flags().length ? `<small>🚩 Còn ${flags().length} câu gắn cờ: ${flags().map(qLab).join(', ')}.</small>` : ''}<small>Sau lần này sẽ hiện đáp án và giải thích.</small>`, 'Nộp', 'Làm tiếp')) return;
       if (au) au.pause();
       S.r2 = Object.assign(grade(S.ans), { el: S.el2, leaves: S.leaves2 });
@@ -634,7 +636,7 @@
 
   /* ============ AUDIO (Listening) */
   let au = null, stopAt = null, auPart = -1, lastSave = 0;
-  const freeAudio = () => SK === 'L' && (MODE !== 'full' || S.phase !== 'work');
+  const freeAudio = () => SK === 'L' && (MT.tester() || MODE !== 'full' || S.phase !== 'work');
   function setupAudio() {
     if (SK !== 'L') return;
     au = new Audio(); au.preload = 'auto'; $('#player').hidden = false;
@@ -743,7 +745,7 @@
 
   // Chặn tìm chữ trong trang (Ctrl/⌘ + F, Ctrl/⌘ + G, F3; Firefox: / và ') tới khi xem đáp án – cô 27/12. Menu ⋮ → Find của trình duyệt thì web không chặn được.
   window.addEventListener('keydown', e => {
-    if (!S || S.phase === 'done') return;
+    if (!S || S.phase === 'done' || MT.tester()) return;
     const k = String(e.key || '').toLowerCase(), typing = /INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName || '');
     const mod = (e.ctrlKey || e.metaKey) && !e.altKey && (/^[fg]$/.test(k) || /^Key[FG]$/.test(e.code || ''));
     const find = mod || k === 'f3', quick = !typing && !e.ctrlKey && !e.metaKey && !e.altKey && (k === '/' || k === "'");

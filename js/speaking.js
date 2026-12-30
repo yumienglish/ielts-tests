@@ -122,6 +122,16 @@
       <div class="cm"><button type="button" data-m="coach"><i>💡</i><b>Luyện có gợi ý Core</b><span>Thấy câu hỏi, mở được gợi ý Core, được nói lại câu vừa rồi.</span></button>
       <button type="button" data-m="real"><i>🤫</i><b>Thi thật</b><span>Chỉ nghe câu hỏi như phòng thi, không gợi ý, mỗi câu nói 1 lần.</span></button></div>`;
     card.querySelector('.cm').onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; S.md = b.dataset.m; const j = card.querySelector('[name=jb]:checked'); S.job = j ? j.value : 'st'; ST = steps(); save(); mic(false); };
+    if (MT.tester()) allQs();
+  }
+  /* 👁 tester (cô 30/12): mọi câu của đề + gợi ý trên 1 trang, bấm 🔊 nghe từng câu */
+  function allQs() {
+    const row = (q, k, h) => `<li style="margin:.35rem 0"><button type="button" class="btn ghost" data-pl="${esc(k)}" aria-label="Listen" style="padding:.15rem .6rem">🔊</button> ${esc(q)}${h || ''}</li>`;
+    let o = ''; if (M === 'full' || M === 'p1') o += '<h3>Part 1</h3>' + T.p1.map(t => `<p><b>${esc(t.tp)}</b></p>` + (t.qs ? `<ol>${t.qs.map(q => row(q[0], q[1])).join('')}</ol>` : [['st', 'đi học'], ['wk', 'đi làm']].map(j => `<p>${j[1]}</p><ol>${(t[j[0]] || []).map(q => row(q[0], q[1])).join('')}</ol>`).join('')) + hint({ p: 1, tp: t.tp, kw: t.kw })).join('');
+    if (M === 'full' || M === 'p2') o += '<h3>Part 2</h3>' + cue() + hint({ p: 2 });
+    if (M === 'full' || M === 'p3') o += '<h3>Part 3</h3><ol>' + T.p3.map(q => row(q[0], q[1], hint({ p: 3, fn: q[2], fr: q[3], kw: q[4] }))).join('') + '</ol>';
+    const d = document.createElement('div'); d.id = 'tAll'; d.style.cssText = 'text-align:left;margin-top:1.4rem;border-top:2px solid #d8def0'; d.innerHTML = `<h2>👁 All questions</h2>${o}`; card.appendChild(d);
+    d.onclick = e => { const b = e.target.closest('[data-pl]'); if (b) { hush(); play(b.dataset.pl); } };
   }
   async function mic(resume) {
     card.innerHTML = '<h2>🎤 Turn on your microphone</h2><p>Bấm <b>Allow / Cho phép</b> khi máy hỏi.</p>';

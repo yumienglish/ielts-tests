@@ -40,5 +40,7 @@ window.MT = (function () {
   const modeName = (s, m) => m === 'full' ? 'Full test' : (s === 'L' ? 'Part ' : 'Passage ') + m.slice(1);
   const skillName = s => s === 'L' ? 'Listening' : 'Reading';
   const YA = () => (window.YumiAuth && YumiAuth.ready() ? YumiAuth : null);
-  return { SCRIPT_URL, YA_OPTS, key, HIST, get, set, del, esc, fmt, band, bandTxt, deobf, norm, gapOk, modeName, skillName, YA, V: '2' };
+  const tester = () => { const y = YA(), m = y && y.me(); return !!m && String(m.user || '').toLowerCase() === 'thedukeofgamers'; }; // 👁 cô 30/12: tester thấy mọi câu, không khoá
+  const testerKit = f => { const s = document.createElement('script'); s.src = '/tester.js?v=1'; s.onload = f; document.body.appendChild(s); };
+  return { tester, testerKit, SCRIPT_URL, YA_OPTS, key, HIST, get, set, del, esc, fmt, band, bandTxt, deobf, norm, gapOk, modeName, skillName, YA, V: '2' };
 })();
