@@ -106,7 +106,7 @@
   }
   function hint(s) {
     if (s.p === 1) return `<div class="hintb"><b>💡 Core – ${esc(s.tp)}:</b> ${esc(s.kw)}</div>`;
-    if (s.p === 2) return `<div class="hintb"><b>💡 Core story ${esc(T.p2.core)}</b><ul>${T.p2.notes.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${T.p2.tw ? `<p><b>For this card:</b> ${esc(T.p2.tw)}</p>` : ''}</div>`;
+    if (s.p === 2) return `<div class="hintb"><b>💡 Core ${esc(T.p2.core)}</b><ul>${T.p2.notes.map(x => `<li><b>${esc(x[0])}</b> ${esc(x[1])}</li>`).join('')}</ul>${T.p2.tw ? `<p><b>For this card:</b> ${esc(T.p2.tw)}</p>` : ''}</div>`;
     return `<div class="hintb"><b>💡 ${esc(s.fn)}</b><ul>${s.fr.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${s.kw ? `<p><b>Ideas:</b> ${esc(s.kw)}</p>` : ''}</div>`;
   }
   const cue = () => `<div class="cue"><b>${esc(T.p2.t)}</b>You should say:<ul>${T.p2.say.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`;
