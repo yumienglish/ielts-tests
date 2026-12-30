@@ -42,5 +42,5 @@ window.MT = (function () {
   const YA = () => (window.YumiAuth && YumiAuth.ready() ? YumiAuth : null);
   const tester = () => { const y = YA(), m = y && y.me(); return !!m && String(m.user || '').toLowerCase() === 'thedukeofgamers'; }; // 👁 cô 30/12: tester thấy mọi câu, không khoá
   const testerKit = f => { const s = document.createElement('script'); s.src = '/tester.js?v=' + Math.floor(Date.now() / 6e4); /* luôn bản mới, máy không giữ bản cũ */ s.onload = f; document.body.appendChild(s); };
-  return { tester, testerKit, SCRIPT_URL, YA_OPTS, key, HIST, get, set, del, esc, fmt, band, bandTxt, deobf, norm, gapOk, modeName, skillName, YA, V: '2' };
+  return { tester, testerKit, SCRIPT_URL, YA_OPTS, key, HIST, get, set, del, esc, fmt, band, bandTxt, deobf, norm, gapOk, modeName, skillName, YA, V: '3' };
 })();

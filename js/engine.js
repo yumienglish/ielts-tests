@@ -84,6 +84,8 @@
   function opt(n, letter, value, text, type) {
     return `<label class="op" data-o="${value}"><span class="lt">${letter}</span><input type="${type}" name="q${n}" value="${value}" data-q="${n}"><span>${text}</span></label>`;
   }
+  // Reading: summary có khung A–H → đoạn văn liền, ô nhỏ ngay trong câu, chỉ hiện chữ cái (cô 30/12)
+  const flowing = b => SK === 'R' && b.type === 'match' && /summary/i.test(b.instr || '') && b.items.every(x => /_{3,}/.test(x[1]));
   function blockHtml(b, pi, bi) {
     const p = PARTS[pi]; let h = '';
     if (b.head) h += `<h2 class="qh">${b.head}${MODE === 'full' && !marked() ? ` <a class="psec" href="test.html?t=${ID}&s=${SK}&m=p${p.n}" target="_blank" rel="noopener">◎ Practice this section only</a>` : ''}</h2>`;
@@ -103,7 +105,8 @@
       const id = pi + '-' + bi;
       if (b.stem) h += `<p class="st">${b.stem}</p>`;
       if (b.img) h += `<img class="mapimg" src="${b.img}" alt="">`;
-      h += b.items.map(([n, t]) => `<div class="qm ql" data-q="${n}"><span class="mt">${t}</span><span class="dz" data-q="${n}" data-b="${id}">${qn(n)}<span class="dzv">Drop answer here</span></span></div>`).join('');
+      if (flowing(b)) h += `<div class="flow"><p>${b.items.map(([n, t]) => `<span class="qsp" data-q="${n}">${t.replace(/_{3,}/, `<span class="gw dz mini" data-q="${n}" data-b="${id}">${qn(n)}<span class="dzv"></span></span>`)}</span>`).join(' ')}</p></div>`;
+      else h += b.items.map(([n, t]) => `<div class="qm ql" data-q="${n}"><span class="mt">${t}</span><span class="dz" data-q="${n}" data-b="${id}">${qn(n)}<span class="dzv">Drop answer here</span></span></div>`).join('');
       h += `<div class="pool" data-b="${id}"><div class="ph">Drag an option into a blank, or click an option and then a blank.</div>${b.boxHead ? `<div class="bxh">${b.boxHead}</div>` : ''}<div class="cards">${cardsOf(b).map(([v, t]) => `<span class="card" draggable="true" data-v="${v}" data-b="${id}">${t}</span>`).join('')}</div></div>`;
     }
     return `<div class="blk">${h}</div>`;
@@ -137,7 +140,7 @@
       tabs.onclick = e => { const b = e.target.closest('button'); if (b) showPane(b.dataset.pane); };
     } else { tabs.hidden = true; tabs.innerHTML = ''; }
     setupSplit(); bindInputs(); fillInputs(); showPart(cur, true); renderNav(); renderChrome(); renderPlayer();
-    if (marked()) addReview();
+    if (marked()) addReview(); else showHl();
   }
   function showPane(id) {
     $$('#mtabs button').forEach(b => b.classList.toggle('on', b.dataset.pane === id));
@@ -202,7 +205,8 @@
   }
   function fillDz(dz) {
     const n = +dz.dataset.q, v = S.ans[n] || '';
-    $('.dzv', dz).innerHTML = v ? (LAB[n] && LAB[n][v] ? LAB[n][v] : v) : 'Drop answer here';
+    if (dz.classList.contains('mini')) $('.dzv', dz).textContent = v;
+    else $('.dzv', dz).innerHTML = v ? (LAB[n] && LAB[n][v] ? LAB[n][v] : v) : 'Drop answer here';
     dz.classList.toggle('has', !!v); dz.classList.toggle('off', !editable(n)); dz.classList.toggle('fix', S.phase === 'retry' && editable(n));
   }
   function markResults() {
@@ -524,6 +528,11 @@
   /* ============ SEND TO TEACHER (Code.gs, same "btvn" flow as the homework sites) */
   function qText(n) {
     const el = qEl(n); if (!el) return 'Q' + n;
+    if (el.classList.contains('mini')) { // báo cáo: trích quanh ô trống
+      const c = el.closest('.qsp').cloneNode(true); $('.mini', c).replaceWith('____');
+      const s = c.textContent.replace(/\s+/g, ' ').trim(), i = s.indexOf('____'), a = i > 60 ? s.indexOf(' ', i - 55) + 1 : 0;
+      return (a ? '…' : '') + s.slice(a, a + 88);
+    }
     const box = el.classList.contains('gw') ? (el.closest('.ql,li,td,p') || el.parentElement) : $('.st, .mt', el) || el;
     return box.textContent.replace(/Drop answer here/g, '').replace(/\s+/g, ' ').trim().slice(0, 90);
   }
@@ -586,7 +595,10 @@
     const ans = (n, mine, ok) => `<span class="ans">${!ok && mine ? `<s>${MT.esc(mine)}</s>` : ''}Answer: ${MT.esc(keyTxt(n))}</span>`;
     const ic = ok => `<span class="mk-ic ${ok ? 'ok' : 'no'}">${ok ? '✓' : '✗'}</span>`;
     // gaps
-    $$('#qs .gw').forEach(g => { const n = +g.dataset.q; if (!INFO[n]) return; const ok = R.ok[n];
+    $$('#qs .flow').forEach(f => {
+      const ns = $$('.mini', f).map(g => { const n = +g.dataset.q; g.insertAdjacentHTML('beforeend', ic(R.ok[n]) + (R.ok[n] ? '' : `<span class="ans">${MT.esc(keyTxt(n))}</span>`)); return n; });
+      f.insertAdjacentHTML('beforeend', `<div class="xbs">${ns.map(n => `<div class="xr"><b>${n}</b>${btns(n)}</div>`).join('')}</div>`); });
+    $$('#qs .gw:not(.mini)').forEach(g => { const n = +g.dataset.q; if (!INFO[n]) return; const ok = R.ok[n];
       $('.qn', g).insertAdjacentHTML('afterend', ic(ok)); g.insertAdjacentHTML('beforeend', ans(n, R.ans[n] || '', ok));
       const host = g.closest('td,th') || g.closest('.ql,li,p') || g;
       if (host.matches('td,th')) host.insertAdjacentHTML('beforeend', btns(n)); else host.insertAdjacentHTML('afterend', btns(n)); });
@@ -725,10 +737,36 @@
       const a = e.target.dataset.a;
       if (a === 'hl' && range) { wrap(range); watchHl(); }
       if (a === 'clr') { if (markEl) unwrap(markEl); else if (range) $$('mark.uhl').filter(m => range.intersectsNode(m)).forEach(unwrap); }
+      keepHl();
       getSelection().removeAllRanges(); hide();
     });
   }
   let hlN = 0;
+  /* Giữ phần em tô (cô 30/12: sửa lần 2 không được mất): S.hi = {ps0: [[từ, đến, cụm]…]}, đếm theo chữ của đề, bỏ qua ô trả lời.
+     Tải lại trang cũng còn; lúc xem đáp án thì thôi (đã có màu giải thích). */
+  const HL_SKIP = 'button,.qn,.ans,.card,.dz,.xb,.why,.psec';
+  const hlHosts = () => ['ps', 'qs'].flatMap(id => $$(`#${id} .part`).map(d => [id + d.dataset.p, d]));
+  function hlText(d) {
+    const tw = document.createTreeWalker(d, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentNode.closest(HL_SKIP) ? 2 : 1 }), L = []; let at = 0;
+    while (tw.nextNode()) { const n = tw.currentNode; L.push([n, at]); at += n.nodeValue.length; }
+    return L;
+  }
+  function keepHl() {
+    if (!S || marked()) return; const H = {};
+    hlHosts().forEach(([k, d]) => { const r = [];
+      hlText(d).forEach(([n, at]) => { const m = n.parentNode.closest('mark.uhl'), e = at + n.nodeValue.length; if (!m || e === at) return;
+        const g = +m.dataset.g, z = r[r.length - 1]; if (z && z[1] === at && z[2] === g) z[1] = e; else r.push([at, e, g]); });
+      if (r.length) H[k] = r; });
+    S.hi = H; save();
+  }
+  function showHl() {
+    if (!S || !S.hi || marked()) return;
+    hlHosts().forEach(([k, d]) => { const r = S.hi[k]; if (!r || $('mark.uhl', d)) return;
+      hlText(d).forEach(([n, at]) => { const end = at + n.nodeValue.length; // từ cuối lên đầu: cắt chữ không làm lệch chỗ còn lại
+        r.filter(x => x[0] < end && x[1] > at).sort((a, b) => b[0] - a[0]).forEach(([a, b, g]) => {
+          const s = Math.max(a - at, 0), z = Math.min(b, end) - at; let x = n; if (z < x.nodeValue.length) x.splitText(z); if (s > 0) x = x.splitText(s);
+          const m = document.createElement('mark'); m.className = 'uhl'; m.dataset.g = g; x.parentNode.insertBefore(m, x); m.appendChild(x); hlN = Math.max(hlN, g); }); }); });
+  }
   function wrap(range) {
     const root = range.commonAncestorContainer.nodeType === 1 ? range.commonAncestorContainer : range.commonAncestorContainer.parentNode;
     const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => range.intersectsNode(n) && n.nodeValue.trim() && !n.parentNode.closest('button,.qn,.ans,.card,.dz,mark.uhl') ? 1 : 2 });
