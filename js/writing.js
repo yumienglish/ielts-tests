@@ -6,7 +6,8 @@
   const T = (window.WRITING || []).concat(window.WRITING_HW || [], window.WRITING_WK || []).find(w => w.id === P.get('t')) || (window.WRITING || [])[0];
   if (!T) { document.body.innerHTML = '<p style="padding:2rem">Test not found. <a href="./">All tests</a></p>'; return; }
   const KEY = MT.key(T.id, 'W', 'full'), HW = T.only != null, TK = HW ? [T.only] : [0, 1], // HW = bài về nhà 1 Task (cô 30/12)
-    LIMIT = HW ? (T.min ? T.min * 60 : Infinity) : 3600, LM = LIMIT / 60, MIN = [150, 250];
+    MIN = [150, 250];
+  let LIMIT = HW ? (T.min ? T.min * 60 : Infinity) : 3600, LM = LIMIT / 60;
   let S = MT.get(KEY) || { t: ['', ''], el: 0, startedAt: null, phase: 'work', cur: TK[0], leaves: 0, at: null, sent: false, warned: false };
 
   const save = () => MT.set(KEY, S);
@@ -38,9 +39,19 @@
   /* bài mẫu của bộ 5 tuần (T.x, cô 30/12): chỉ mở sau khi nộp và Task đó viết đủ dài (lấy bài đã nộp gần nhất); làm lại thì ẩn; tài khoản mẫu luôn thấy */
   const NEED = [100, 170], tester = () => { const m = MT.YA() && MT.YA().me(); return !!m && String(m.user).toLowerCase() === 'thedukeofgamers'; };
   function model(i) {
-    if (!T.x || !(S.phase === 'done' || tester())) return '';
-    if (!tester() && words(S.t[i]) < NEED[i]) return `<p class="wneed">📖 Write at least ${NEED[i]} words for Task ${i + 1} to open the model answer.</p>`;
+    const seeMark = view === 'mark' && MK(i);
+    if (!T.x || !(S.phase === 'done' || tester() || seeMark)) return '';
+    if (!tester() && !seeMark && words(S.t[i]) < NEED[i]) return `<p class="wneed">📖 Write at least ${NEED[i]} words for Task ${i + 1} to open the model answer.</p>`;
     return `<section class="wmodel"><h3>📖 Model answer</h3>${MT.deobf(T.x, T.id)[i].map(p => `<p>${esc(p)}</p>`).join('')}</section>`;
+  }
+  /* ✅ bài cô đã chấm (cô 31/12, js/cham.js): Task có bài chấm thì mở ra thấy kết quả trước, nút bên cạnh để xem / viết lại. need() = các Task em còn phải nộp */
+  const MK = i => CHAM.get(T.id, i + 1), need = () => TK.filter(i => !(MK(i) && !S.t[i].trim()));
+  let view = 'write';
+  function marking() {
+    const m = MK(S.cur), on = !!m && view === 'mark';
+    $('#wseg').hidden = !m; $('#wmk').hidden = !on; document.body.classList.toggle('marked', on);
+    document.querySelectorAll('#wseg button').forEach(b => { b.classList.toggle('on', b.dataset.v === view); if (b.dataset.v === 'write') b.textContent = S.phase === 'done' ? 'My answer' : 'Write it again'; });
+    if (on) { $('#wmk').innerHTML = CHAM.html(m); CHAM.seen(T.id, S.cur + 1); }
   }
   const src = () => T.note ? `<p class="src">${esc(T.note)}</p>` : '';
   const spend = d => HW && !T.min ? 'No time limit for this one. Take your time.' : `You should spend about ${HW ? T.min : d} minutes on this task.`;
@@ -60,18 +71,21 @@
   /* ---------- tabs, editor, word count */
   const ta = $('#wt');
   function counts() {
-    [0, 1].forEach(i => { const n = words(S.t[i]); const el = $('#wc' + i); el.textContent = n + ' words'; el.className = n >= MIN[i] ? 'ok' : ''; });
+    [0, 1].forEach(i => { const n = words(S.t[i]); const el = $('#wc' + i); const mk = !n && MK(i); el.textContent = mk ? '✓ Marked' : n + ' words'; el.className = mk || n >= MIN[i] ? 'ok' : ''; });
     const n = words(S.t[S.cur]);
     $('#wcount').innerHTML = `Words: <b class="${n >= MIN[S.cur] ? 'ok' : ''}">${n}</b> <small>/ ${MIN[S.cur]}+</small>`;
   }
+  let shown = false;
   function show(i) {
-    S.cur = i; quiet = 0; save();
+    if (i !== S.cur || !shown) view = MK(i) && !(S.phase === 'work' && S.t[i].trim()) ? 'mark' : 'write';
+    shown = true; S.cur = i; quiet = 0; save();
     document.querySelectorAll('#wtabs button').forEach(b => b.classList.toggle('on', +b.dataset.t === i));
     $('#wq').innerHTML = promptHtml(i); $('#wq').scrollTop = 0;
     ta.value = S.t[i]; ta.placeholder = `Write your Task ${i + 1} answer here…`;
-    counts();
+    counts(); marking();
   }
-  $('#wtabs').onclick = e => { const b = e.target.closest('button'); if (b) show(+b.dataset.t); };
+  $('#wtabs').onclick = e => { const b = e.target.closest('button'); if (b) { show(+b.dataset.t); pickMode(); } };
+  $('#wseg').onclick = e => { const b = e.target.closest('button'); if (b) { view = b.dataset.v; show(S.cur); pickMode(); } };
   let tSave;
   /* ---------- chế độ + lời nhắc (cô 27/12, câu nhắc ở js/coach.js). S.md 'coach' | 'real'; S.nd [loại, giây, task, 1 = lời khen]; S.tt giây mỗi Task; S.off em tắt nhắc */
   let quiet = 0, tipAt = -99;
@@ -82,17 +96,19 @@
   }
   function coachTick() {
     S.tt = S.tt || [0, 0]; S.tt[S.cur]++; quiet++;
-    const nd = S.nd || [], m = (LIMIT === Infinity ? [] : COACH.WT).find(x => { const at = x[0] * 60 - (S.cur && HW ? 3600 - LIMIT : 0); return x[1] === S.cur && S.el >= at && S.el < at + 60 && !nd.some(y => y[0] === 'm' + x[0]); });
+    const nd = S.nd || [], m = (LIMIT === Infinity ? [] : COACH.WT).find(x => { const at = x[0] * 60 - (S.cur && LIMIT < 3600 ? 3600 - LIMIT : 0); return x[1] === S.cur && S.el >= at && S.el < at + 60 && !nd.some(y => y[0] === 'm' + x[0]); });
     if (m) nudge('m' + m[0], null, true);
     else if (S.el >= 300 && S.el < 400 && S.el - tipAt > 30 && !nd.some(x => x[0] === 'focus') && COACH.FOCUS.when()) nudge('focus', null, true);
     else if (quiet === 150) nudge(S.cur ? 'w2' : 'w1');
   }
   COACH.focusBtn(() => { if (S.phase === 'work') ta.focus(); });
+  let picking = false;
   async function pickMode() {
+    if (picking || view === 'mark') return; // đang xem bài chấm: chưa hỏi chế độ
     COACH.bar(S.phase === 'work' && S.md === 'coach', S.off);
     if (S.phase !== 'work' || S.md) return;
     if (S.startedAt) { S.md = 'real'; save(); return; }
-    S.md = HW ? 'coach' : await COACH.choose(); save(); COACH.bar(S.md === 'coach'); COACH.tour([[COACH.HI[S.md], 'hi']].concat(S.md === 'coach' ? [[COACH.line('focus'), 'focus', COACH.FOCUS]] : [])); if (!HW || innerWidth > 820) ta.focus(); // điện thoại: thấy đề trước
+    picking = true; S.md = HW ? 'coach' : await COACH.choose(); picking = false; save(); COACH.bar(S.md === 'coach'); COACH.tour([[COACH.HI[S.md], 'hi']].concat(S.md === 'coach' ? [[COACH.line('focus'), 'focus', COACH.FOCUS]] : [])); if (!HW || innerWidth > 820) ta.focus(); // điện thoại: thấy đề trước
   }
   ta.addEventListener('input', () => {
     if (S.phase === 'done') return;
@@ -142,7 +158,7 @@
     if (!n[0] && !n[1]) { toast('Write your answers first.'); return; }
     const last = S.past && S.past[S.past.length - 1];
     if (last && last.t.every((x, i) => x.trim() === S.t[i].trim())) { toast('This is the same as your last answer. Change something first.'); return; }
-    const warn = TK.filter(i => n[i] < MIN[i]).map(i => `Task ${i + 1}: ${n[i]} từ (cần ít nhất ${MIN[i]})`);
+    const warn = need().filter(i => n[i] < MIN[i]).map(i => `Task ${i + 1}: ${n[i]} từ (cần ít nhất ${MIN[i]})`);
     modal(`Em chắc chắn muốn nộp bài chưa?${warn.length ? `<small>⚠️ ${warn.join(' · ')}</small>` : ''}<small>Nộp xong vẫn làm lại được (nút Do it again).</small>`,
       [['Chưa, viết tiếp', 'ghost', null], ['Nộp bài', 'green', doSubmit]]);
   };
@@ -159,7 +175,7 @@
   function restart(keep) {
     const past = (S.past || []).concat([{ t: S.t.slice(), at: S.at, el: S.el }]).slice(-3);
     S = { t: keep ? S.t.slice() : ['', ''], el: 0, startedAt: null, phase: 'work', cur: TK[0], leaves: 0, at: null, sent: false, warned: false, redo: (S.redo || 0) + 1, past };
-    away = false; sendState = ''; sendUi(); save(); show(TK[0]); render(); ta.focus(); pickMode();
+    away = false; sendState = ''; sendUi(); save(); show(need().length ? need()[0] : TK[0]); render(); if (view === 'write') ta.focus(); pickMode();
   }
   function viewPast() {
     const n0 = (S.redo || 0) - S.past.length + 1;
@@ -173,9 +189,9 @@
   function payload() {
     const m = (MT.YA() && MT.YA().me()) || {}, n = [0, 1].map(i => words(S.t[i]));
     const tl = hms(S.el) + (LIMIT === Infinity ? ' (không giới hạn giờ)' : S.el > LIMIT ? ` (giới hạn ${LM} phút → QUÁ GIỜ ${Math.ceil((S.el - LIMIT) / 60)} phút)` : ` (giới hạn ${LM} phút – trong giờ)`) + (HW ? `\nChecklist: ${(S.ck || []).length}/${T.chk.length} mục em đã tự tích` : `\nTask 1: ${hms((S.tt || [0])[0])} · Task 2: ${hms((S.tt || [0, 0])[1])}`) + `\nChế độ: ${COACH.MODES[S.md] || COACH.MODES.real}` + (S.md === 'coach' ? `\nLời nhắc: ${(S.nd || []).filter(x => !x[3]).map(x => `${COACH.NAMES[x[0]] || x[0]} (phút ${Math.floor(x[1] / 60)})`).join(', ') || 'không có'}${S.off ? ' · em đã tắt nhắc' : ''}` : '');
-    const secs = ['Task 1', 'Task 2'];
+    const secs = ['Task 1', 'Task 2'], TK = need();
     return {
-      app: 'btvn', mailNow: true, unit: 'IELTS Mock', title: `${HW ? `IELTS Writing – BTVN ${T.name} – ${T.kind}` : `${T.wk ? `IELTS Writing – Tuần ${T.wk}` : `IELTS Mock – Writing ${T.date}`} – Task 1 + Task 2`}${S.redo ? ` – LÀM LẠI lần ${S.redo + 1}` : ''}`, name: m.name || '', cls: m.cls || '', redo: S.redo || 0,
+      app: 'btvn', mailNow: true, unit: 'IELTS Mock', title: `${HW ? `IELTS Writing – BTVN ${T.name} – ${T.kind}` : `${T.wk ? `IELTS Writing – Tuần ${T.wk}` : `IELTS Mock – Writing ${T.date}`} – ${need().length > 1 ? 'Task 1 + Task 2' : `Task ${need()[0] + 1}`}`}${S.redo ? ` – LÀM LẠI lần ${S.redo + 1}` : ''}`, name: m.name || '', cls: m.cls || '', redo: S.redo || 0,
       attempt: 1, canRetry: false, startedAt: S.startedAt ? new Date(S.startedAt).toISOString() : null, submittedAt: new Date(S.at).toISOString(),
       timeTakenSec: S.el, leaves: S.leaves, score: 0, total: 0,
       sections: secs.map((id, i) => TK.includes(i) && ({ id, title: `${id} · ${n[i]} words (cần ${MIN[i]}+)`, score: 0, total: 1, pending: true })).filter(Boolean),
@@ -212,7 +228,7 @@
       : '⏳ <b>Submitted</b> – sending to your teacher…';
     const r = $('#wredo'); r.hidden = !done;
     const o = $('#wold'); o.hidden = !(S.past && S.past.length);
-    clock(); counts();
+    clock(); counts(); marking();
   }
 
   $('#wredo').onclick = again; $('#wold').onclick = viewPast;
@@ -221,7 +237,8 @@
     T.title = T.title || `${T.name} · ${T.kind}`; $('#tTitle').textContent = `IELTS Writing · ${T.title}`; document.title = `IELTS Writing – ${T.date || T.name}`;
     document.body.classList.toggle('one', HW); if (HW) $('#wtabs').hidden = true;
     const YA = MT.YA(); if (YA && !YA.me()) await YA.require(MT.YA_OPTS);
-    show(HW ? T.only : S.phase === 'work' && +P.get('k') === 2 ? 1 : S.cur || 0); render();
+    await CHAM.load(); if (!HW && need().length === 1) { LIMIT = need()[0] ? 2400 : 1200; LM = LIMIT / 60; }
+    show(HW ? T.only : +P.get('k') === 1 ? 0 : +P.get('k') === 2 && (S.phase === 'work' || MK(1)) ? 1 : S.cur || 0); render();
     if (S.phase === 'done' && !S.sent) send();
     pickMode();
     if (P.has('again') && S.phase === 'done' && S.sent) again();

@@ -368,3 +368,7 @@ body.lobby{background:#f4f3fb radial-gradient(#dcdaf0 1.1px,transparent 1.3px) 0
 .pan.hw .fu.done{background:#e3f4ea;color:#17694a}.pan.hw .fu.work{background:#e9e7fa;color:#453c8d}.wti h2.lg{white-space:normal;font-size:1.9rem}
 @media (max-width:900px){.pan.hw{grid-template-columns:repeat(3,1fr)}}
 @media (max-width:560px){.pan.hw{grid-template-columns:1fr 1fr}.pan.hw .tt>b{flex:1 0 100%}.pan.hw .tt>b .wkt{display:inline-block;margin:.2rem 0 0 .4rem}.pan.hw .tt>b{white-space:normal}.wti h2.lg{font-size:1.35rem}}
+/* bài Writing cô đã chấm (cô 31/12) */
+.mkc{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.6rem 1rem;background:#335d3a;color:#fff;text-decoration:none;border-radius:16px;padding:.85rem 1.3rem;margin:0 0 1rem;font-size:1.2rem}.mkc i{font-style:normal;font-weight:800;font-size:1.05rem;background:#fff;color:#335d3a;border-radius:10px;padding:.5rem 1rem;white-space:nowrap}
+.mkc:hover{filter:brightness(1.1)}.mkc:focus-visible,.lobby .mkl:focus-visible{outline:2.5px solid #1f3f26;outline-offset:3px}
+.mkl{flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 .4rem;background:#e3f4ea;color:#17694a;text-decoration:none;font-weight:700;font-size:.92rem;border-radius:10px;padding:.5rem .7rem}.mkl b{font-size:1.1rem}

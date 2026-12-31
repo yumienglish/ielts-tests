@@ -57,7 +57,7 @@
      Thẻ to trên cùng tới khi em làm xong (sửa câu sai xong); xong hết thì còn 1 dòng nhỏ. Tài khoản mẫu thấy đề của mọi lớp. */
   let GIAO = {};
   async function loadGiao() { try { const r = await fetch('data/giao.json?x=' + Date.now(), { cache: 'no-store' }); if (r.ok) { GIAO = await r.json(); render(); } } catch (_) {} }
-  const maEm = u => { let h = 2166136261; for (const c of String(u || '').toLowerCase()) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h.toString(36); }; // không để tên đăng nhập trong tệp công khai
+  const maEm = u => CHAM.maEm(u); // không để tên đăng nhập trong tệp công khai
   function assigned() {
     const o = [], me = MT.YA() && MT.YA().me(), rcv = g => isTester() ? '' : String((g.done || {})[maEm(me && me.user)] || '');
     Object.keys(GIAO || {}).forEach(c => { if (inCls([c])) (GIAO[c] || []).forEach(g => {
@@ -83,6 +83,10 @@
     }).join('');
     return P.length > 1 ? `<div class="wk2">${H}</div>` : H;
   }
+  /* ✅ bài cô đã chấm (cô 31/12, js/cham.js): dải ngay dưới thẻ This week tới khi em mở xem; ô bài luôn có nút xem lại */
+  const wName = id => { const w = (window.WRITING || []).concat(window.WRITING_HW || [], window.WRITING_WK || []).find(x => x.id === id); return w ? (w.wk ? 'Writing ' : '') + (w.name || w.title) : 'Writing'; };
+  const markCard = () => CHAM.fresh().map(x => `<a class="mkc" href="writing.html?t=${x.id}&k=${x.t}"><span><b>${MT.esc(wName(x.id))} · Task ${x.t} is marked</b></span><i>See my result</i></a>`).join('');
+  const markLinks = id => CHAM.tasks(id).map(t => { const m = CHAM.get(id, t); return m ? `<a class="mkl" href="writing.html?t=${id}&k=${t}">Task ${t} marked<b>${MT.bandTxt(m.all)}</b></a>` : ''; }).join('');
   function bookCard(b, L) {
     const all = L.reduce((a, t) => a + (t.L ? 1 : 0) + (t.R ? 1 : 0), 0), done = L.reduce((a, t) => a + ['L', 'R'].filter(s => t[s] && status(t.id, s, 'full').k === 'done').length, 0), on = openBook === b;
     return `<button type="button" class="bkv b${b}" data-b="${b}" aria-expanded="${on}" aria-label="Cambridge ${b}${done ? `, ${done} of ${all} done` : ''}"><small>Cam</small><b>${b}</b>${svg('120 84', DOO[b] || DOO[17], 'doo')}${done ? `<i class="rib" title="${done}/${all} done">${done}/${all}</i>` : ''}${L.some(t => isWk(t.id)) ? '<i class="wkt">This week</i>' : ''}</button>` +
@@ -94,7 +98,7 @@
     const A = window.WRITING_HW || [], G = assigned().filter(g => g.w).map(g => g.w), all = inCls(window.WRITING_HW_CLASSES || []), L = A.filter(w => all || G.includes(w)); if (!L.length) return '';
     return [0, 1].map(k => { const A2 = L.filter(w => w.only === k), M = A2.filter(w => w.star).concat(A2.filter(w => !w.star)); return M.length ? `<h3 class="hwh">Homework · Task ${k + 1}</h3><section class="pan hw ${k ? 'b17' : 'b18'}" aria-label="Homework Task ${k + 1}">${M.map(hwRow).join('')}</section>` : ''; }).join('');
   }
-  function hwRow(w) { const s = wst(w.id), on = isWk(w.id); return `<div class="tt${on ? ' wkon' : ''}"><b>${w.star ? '<i class="hst" role="img" aria-label="Do first">★</i> ' : ''}${MT.esc(w.name)}${on ? '<i class="wkt">This week</i>' : ''}</b><span class="hk">${w.wk ? MT.esc(w.kind).replace(' · ', '<br>') : MT.esc(w.kind)}</span><div class="ex"><a class="fu ${s.k}" href="writing.html?t=${w.id}" aria-label="${MT.esc(w.name)}, ${MT.esc(w.kind)}">${{ new: 'Start', work: 'Continue', done: s.badge }[s.k]}</a></div></div>`; }
+  function hwRow(w) { const s = wst(w.id), on = isWk(w.id), mt = CHAM.tasks(w.id), rest = w.only == null && mt.length === 1 && s.k === 'new' ? 3 - mt[0] : 0; /* đã chấm 1 Task → nút chính mở Task còn lại */ return `<div class="tt${on ? ' wkon' : ''}"><b>${w.star ? '<i class="hst" role="img" aria-label="Do first">★</i> ' : ''}${MT.esc(w.name)}${on ? '<i class="wkt">This week</i>' : ''}</b><span class="hk">${w.wk ? MT.esc(w.kind).replace(' · ', '<br>') : MT.esc(w.kind)}</span><div class="ex"><a class="fu ${s.k}" href="writing.html?t=${w.id}${rest ? '&k=' + rest : ''}" aria-label="${MT.esc(w.name)}, ${MT.esc(w.kind)}">${{ new: rest ? 'Start Task ' + rest : 'Start', work: 'Continue', done: s.badge }[s.k]}</a>${markLinks(w.id)}</div></div>`; }
   /* ✍️ bộ Writing 5 tuần (cô 30/12): js/writing-weeks.js, mỗi tuần 1 đề đủ 2 Task */
   function wkShelf() {
     const G = assigned().filter(g => g.w).map(g => g.w), all = inCls(window.WRITING_WK_CLASSES || []), L = (window.WRITING_WK || []).filter(w => all || G.includes(w)); if (!L.length) return '';
@@ -188,7 +192,7 @@
   function render() {
     document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
     $('#view').innerHTML = tab === 'tests' ? testsView() : tab === 'hist' ? histView() : statsView();
-    $('#week').innerHTML = tab === 'tests' ? weekCard() : ''; hero();
+    $('#week').innerHTML = tab === 'tests' ? weekCard() + markCard() : ''; hero();
   }
   function who() {
     const YA = MT.YA(), m = YA && YA.me(); if (!m) return;
@@ -210,7 +214,7 @@
   async function boot() {
     const YA = MT.YA();
     if (YA && !YA.me()) await YA.require(MT.YA_OPTS);
-    who(); render(); loadGiao(); if (window.PUSH) PUSH.check();
+    who(); render(); loadGiao(); CHAM.load().then(render); if (window.PUSH) PUSH.check();
     // cô 30/12: cô đổi lớp cho em → yumi-auth tải lớp mới sau khi trang đã vẽ; thấy đổi thì vẽ lại, em không phải đăng nhập lại
     const cls = () => String((YA && YA.me() || {}).cls || ''); let c = cls(), n = 0;
     const t = setInterval(() => { if (cls() && cls() !== c) { c = cls(); who(); render(); } if (++n >= 20) clearInterval(t); }, 1000);
