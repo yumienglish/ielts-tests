@@ -43,6 +43,10 @@
   async function boot() {
     const YA = MT.YA();
     if (YA && !YA.me()) await YA.require(MT.YA_OPTS);
+    if (MOCKL.is(ID)) { // 🔒 đề để dành thi thử trên lớp
+      await MOCKL.load();
+      if (!MOCKL.open(ID)) { const d = MOCKL.dm(ID); document.body.innerHTML = `<p style="padding:3rem 1.2rem;text-align:center;font-size:1.15rem">You will do this test in class${d ? ' on ' + d : ''}.<br><br><a href="./">‹ Back</a></p>`; return; }
+    }
     try { D = await fetch(`data/${ID}-${SK}.json?v=${MT.V}`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }); }
     catch (e) { document.body.innerHTML = '<p style="padding:2rem;text-align:center">This test is not available yet. <a href="./">‹ Back</a></p>'; return; }
     PARTS = D.parts.map((p, idx) => Object.assign({ idx }, p)).filter(p => MODE === 'full' || 'p' + p.n === MODE);
@@ -440,6 +444,7 @@
   async function pickMode() { // full test mới mở: chọn chế độ rồi đồng hồ mới chạy. Bài làm dở từ trước khi có chức năng này = không nhắc
     if (!FULL || S.phase !== 'work' || S.md) return; if (MT.tester()) { S.md = 'real'; return; }
     if (S.el > 5 || S.started) { S.md = 'real'; save(); return; }
+    if (MOCKL.is(ID)) { choosing = true; await modal(`<b>Mock Test · ${MT.skillName(SK)}</b><br>${SK === 'L' ? 'The audio plays once. Do not pause it.' : '60 minutes. The clock starts when you press Start.'}`, '', 'Start'); choosing = false; S.md = 'real'; lastAct = Date.now(); save(); return; } // thi thử trên lớp: không nhắc bài
     choosing = true; S.md = await COACH.choose(); choosing = false; lastAct = Date.now(); save(); COACH.bar(coaching());
   }
   function watchHello() {

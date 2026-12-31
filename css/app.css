@@ -377,3 +377,7 @@ body.lobby{background:#f4f3fb radial-gradient(#dcdaf0 1.1px,transparent 1.3px) 0
 .fu.lock{display:flex;align-items:center;justify-content:center;border-radius:10px;font-weight:700;background:#eef0f4;color:#4a5568;cursor:default}.ex .fu.lock:hover{filter:none}
 @media (max-width:900px){.bkv.wg b{font-size:1.9rem}}
 @media (max-width:560px){.bkv.wg b{font-size:1.22rem}}
+/* 🔒 Cam 15 = thi thử trên lớp (cô 31/12) */
+.b15{--c:#bfe3df;--l:#eef8f6;--e:#92ccc5;--d:#1f5a54}.shelf.s7{grid-template-columns:repeat(7,1fr);gap:.9rem}.s7 .bkv{padding-left:1.05rem;padding-right:.3rem}
+.ltt{align-self:stretch;align-content:flex-start}.ltt .hk{flex:1 0 100%;margin-top:-.3rem}.ltt .ex{animation:none}
+@media (max-width:900px){.shelf.s7{grid-template-columns:repeat(3,1fr)}}

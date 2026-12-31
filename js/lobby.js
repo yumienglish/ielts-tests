@@ -17,6 +17,7 @@
   };
   const ic = k => svg('24 24', IC[k], 'ic');
   const DOO = {
+    15: 'w:M60 24a27 27 0 1 1 0 54a27 27 0 1 1 0-54z|t:M52 8h16v9H52z|M60 17v7|t:M84 22l6-6 6 6-6 6z|M60 51V34M60 51l12 7|M60 28v3M60 71v3M37 51h3M80 51h3',
     21: 'w:M20 66c-9 0-10-11-1-12 1-9 14-10 17-2 8-2 11 14 1 14z|w:M106 12L40 38l19 9z|t:M106 12L59 47l5 22 11-13z|w:M106 12L69 52l23 12z|M54 74c-3 4-7 6-12 6',
     20: 'M34 50V40a26 26 0 0 1 52 0v10|t:M34 46h-4a8 8 0 0 0-8 8v8a8 8 0 0 0 8 8h4zM86 46h4a8 8 0 0 1 8 8v8a8 8 0 0 1-8 8h-4z|w:M34 44h7v28h-7zM79 44h7v28h-7z|M58 62V46l11-3v15|t:M58 62a4 3.200 0 1 1-8 0a4 3.200 0 1 1 8 0zM69 58a4 3.200 0 1 1-8 0a4 3.200 0 1 1 8 0z',
     19: 'w:M24 70h66c-4 7-14 8-33 8s-29-1-33-8z|w:M34 34h46v13c0 15-8 23-23 23s-23-8-23-23z|t:M34 34h46v6H34z|M80 41c14-3 15 16-2 17|M47 40v9|t:M43 49h8v9h-8z|M48 26c-4-6 4-8 0-15M60 26c-4-6 4-8 0-15M71 26c-3-5 3-7 0-12',
@@ -46,6 +47,10 @@
     const sub = st.k === 'new' ? (n ? `${n}/${t[s].length} parts` : '') : st.k === 'fix' ? st.badge.replace('🔁 ', '') : st.badge;
     return `<button type="button" class="cell ${st.k}" data-r="${id}" aria-expanded="${openRow === id}"><span>${ic(s)}${s === 'L' ? 'Listening' : 'Reading'}</span>${sub ? `<small>${sub}</small>` : ''}</button>`;
   }
+  // đề thi thử trên lớp chưa tới ngày: chỉ hiện ngày
+  const lockTile = t => { const dm = MOCKL.dm(t.id); return `<div class="tt ltt"><b>Test ${t.test}</b><span class="hk">In class${dm ? ' · ' + dm : ''}</span><div class="ex"><span class="fu lock">Locked</span></div></div>`; };
+  const visCat = () => (window.CATALOG || []).filter(t => MOCKL.show(t.id));
+  const nowL = t => MOCKL.today(t.id) && MOCKL.open(t.id) && ['L', 'R'].some(s => t[s] && status(t.id, s, 'full').k !== 'done');
   function drawer(t, s) {
     const f = status(t.id, s, 'full'), pl = s === 'L' ? 'Part' : 'Passage';
     return `<div class="ex"><a class="fu ${f.k}" href="test.html?t=${t.id}&s=${s}&m=full">${f.k === 'new' ? 'Full test' : f.btn}</a>` + t[s].map(p => {
@@ -62,7 +67,7 @@
     const o = [], me = MT.YA() && MT.YA().me(), rcv = g => isTester() ? '' : String((g.done || {})[maEm(me && me.user)] || '');
     Object.keys(GIAO || {}).forEach(c => { if (inCls([c])) (GIAO[c] || []).forEach(g => {
       const w = g.s === 'W' && (window.WRITING_HW || []).concat(window.WRITING_WK || []).find(x => x.id === g.id); if (w) { if (!o.some(x => x.t === w)) { const R = rcv(g), two = w.only == null, st = R.includes('1') && R.includes('2') || R && !two ? { k: 'done', badge: '✓ Marked' } : wst(w.id); o.push({ c, t: w, w, L: [{ s: 'W', st }], due: g.due, part: two && R.length === 1 ? 3 - R : 0, left: st.k === 'done' ? 0 : 1 }); } return; }
-      const t = (window.CATALOG || []).find(x => x.id === g.id); if (!t) return;
+      const t = (window.CATALOG || []).find(x => x.id === g.id); if (!t || !MOCKL.open(t.id)) return;
       const L = ['L', 'R'].filter(s => String(g.s || 'LR').includes(s) && t[s]).map(s => ({ s, st: rcv(g).includes(s) ? { k: 'done', badge: '✓ Done' } : status(t.id, s, 'full') }));
       const o2 = o.find(x => x.t === t); if (L.length && !o2) o.push({ c, t, L, due: g.due, left: L.filter(x => x.st.k !== 'done').length });
     }); });
@@ -89,8 +94,8 @@
   const markLinks = id => CHAM.tasks(id).map(t => { const m = CHAM.get(id, t); return m ? `<a class="mkl" href="writing.html?t=${id}&k=${t}">Task ${t} marked<b>${MT.bandTxt(m.all)}</b></a>` : ''; }).join('');
   function bookCard(b, L) {
     const all = L.reduce((a, t) => a + (t.L ? 1 : 0) + (t.R ? 1 : 0), 0), done = L.reduce((a, t) => a + ['L', 'R'].filter(s => t[s] && status(t.id, s, 'full').k === 'done').length, 0), on = openBook === b;
-    return `<button type="button" class="bkv b${b}" data-b="${b}" aria-expanded="${on}" aria-label="Cambridge ${b}${done ? `, ${done} of ${all} done` : ''}"><small>Cam</small><b>${b}</b>${svg('120 84', DOO[b] || DOO[17], 'doo')}${done ? `<i class="rib" title="${done}/${all} done">${done}/${all}</i>` : ''}${L.some(t => isWk(t.id)) ? '<i class="wkt">This week</i>' : ''}</button>` +
-      (on ? `<section class="pan b${b}" aria-label="Cambridge ${b}">${L.map(t => `<div class="tt${isWk(t.id) ? ' wkon' : ''}"><b>Test ${t.test}${isWk(t.id) ? '<i class="wkt">This week</i>' : ''}</b>${['L', 'R'].filter(s => t[s]).map(s => cell(t, s)).join('')}${['L', 'R'].filter(s => openRow === t.id + s).map(s => drawer(t, s)).join('')}</div>`).join('')}</section>` : '');
+    return `<button type="button" class="bkv b${b}" data-b="${b}" aria-expanded="${on}" aria-label="Cambridge ${b}${done ? `, ${done} of ${all} done` : ''}"><small>Cam</small><b>${b}</b>${svg('120 84', DOO[b] || DOO[17], 'doo')}${done ? `<i class="rib" title="${done}/${all} done">${done}/${all}</i>` : ''}${L.some(nowL) ? '<i class="wkt">Today</i>' : L.some(t => isWk(t.id)) ? '<i class="wkt">This week</i>' : ''}</button>` +
+      (on ? `<section class="pan b${b}" aria-label="Cambridge ${b}">${L.map(t => !MOCKL.open(t.id) ? lockTile(t) : `<div class="tt${nowL(t) || isWk(t.id) ? ' wkon' : ''}"><b>Test ${t.test}${nowL(t) ? '<i class="wkt">Today</i>' : isWk(t.id) ? '<i class="wkt">This week</i>' : ''}</b>${['L', 'R'].filter(s => t[s]).map(s => cell(t, s)).join('')}${['L', 'R'].filter(s => openRow === t.id + s).map(s => drawer(t, s)).join('')}</div>`).join('')}</section>` : '');
   }
   /* ✍️ bài về nhà Writing 1 Task (cô 30/12): dữ liệu WRITING_HW, lớp WRITING_HW_CLASSES */
   function wst(id) { const st = state(id, 'W', 'full'); return st && st.phase === 'done' ? { k: 'done', badge: '✓ Submitted' } : st && st.startedAt ? { k: 'work', badge: 'In progress' } : { k: 'new', badge: 'New' }; }
@@ -151,13 +156,13 @@
     if (skill === 'S') return `<div class="tool">${SEG()}</div>${sShelf()}
       <p class="note how">Forecast Q1 2027 · ${inCls(SPEAK_PART) ? 'Practise one part at a time, then press Submit.' : 'Your full test goes to your teacher.'}</p>`;
     if (skill === 'W') return `<div class="tool">${SEG()}</div>${wShelf()}`;
-    const cat = window.CATALOG || [];
+    const cat = visCat();
     if (!cat.length) return '<p class="empty">No tests yet.</p>';
     const books = [...new Set(cat.map(t => t.book))].sort((a, b) => b - a);
-    return `<div class="tool">${SEG()}</div><div class="shelf">${books.map(b => bookCard(b, cat.filter(t => t.book === b).sort((x, y) => x.test - y.test))).join('')}</div>`;
+    return `<div class="tool">${SEG()}</div><div class="shelf${books.length === 7 ? ' s7' : ''}">${books.map(b => bookCard(b, cat.filter(t => t.book === b).sort((x, y) => x.test - y.test))).join('')}</div>`;
   }
   function hero() {
-    const H = MT.get(MT.HIST) || [], cat = window.CATALOG || [];
+    const H = MT.get(MT.HIST) || [], cat = visCat();
     const best = s => { const b = H.filter(e => e.s === s && e.m === 'full' && e.b1 != null).map(e => Math.max(e.b1, e.b2 || 0)); return b.length ? MT.bandTxt(Math.max(...b)) : '–'; };
     const done = new Set(H.filter(e => e.m === 'full').map(e => e.id + e.s)).size, total = cat.reduce((a, t) => a + (t.L ? 1 : 0) + (t.R ? 1 : 0), 0);
     const me = MT.YA() && MT.YA().me(), nm = me && me.name;
@@ -218,7 +223,7 @@
   async function boot() {
     const YA = MT.YA();
     if (YA && !YA.me()) await YA.require(MT.YA_OPTS);
-    who(); render(); loadGiao(); CHAM.load().then(render); MOCKW.load().then(render); if (window.PUSH) PUSH.check();
+    who(); render(); loadGiao(); CHAM.load().then(render); MOCKW.load().then(render); MOCKL.load().then(render); if (window.PUSH) PUSH.check();
     // cô 30/12: cô đổi lớp cho em → yumi-auth tải lớp mới sau khi trang đã vẽ; thấy đổi thì vẽ lại, em không phải đăng nhập lại
     const cls = () => String((YA && YA.me() || {}).cls || ''); let c = cls(), n = 0;
     const t = setInterval(() => { if (cls() && cls() !== c) { c = cls(); who(); render(); } if (++n >= 20) clearInterval(t); }, 1000);
