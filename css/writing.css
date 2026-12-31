@@ -71,3 +71,7 @@ body.marked .ww textarea,body.marked .wfoot,body.marked .wdone{display:none}
 .mbet{background:#f1f8ef;border-radius:12px;padding:.4rem 1.1rem}.mbet b{color:#17694a}
 @media (max-width:820px){body.marked .ww{order:-1}.wmk{overflow:visible}}
 @media (max-width:480px){.mtop{flex-direction:column}.mall{flex:none;flex-direction:row;gap:.8rem;padding:.4rem}.mall b{font-size:2.4rem}}
+/* 📝 mock trên lớp (cô 31/12) */
+body.mock .eh{background:#c8321f}body.mock .eh h1,body.mock .eh .logo{color:#fff}
+.premock .warea{visibility:hidden}
+.wlock{grid-column:1/-1;max-width:26rem;margin:3rem auto;text-align:center;font-size:1.15rem}.wlock b{font-size:1.8rem}

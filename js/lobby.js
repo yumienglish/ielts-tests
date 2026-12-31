@@ -84,7 +84,7 @@
     return P.length > 1 ? `<div class="wk2">${H}</div>` : H;
   }
   /* ✅ bài cô đã chấm (cô 31/12, js/cham.js): dải ngay dưới thẻ This week tới khi em mở xem; ô bài luôn có nút xem lại */
-  const wName = id => { const w = (window.WRITING || []).concat(window.WRITING_HW || [], window.WRITING_WK || []).find(x => x.id === id); return w ? (w.wk ? 'Writing ' : '') + (w.name || w.title) : 'Writing'; };
+  const wName = id => { const w = (window.WRITING || []).concat(window.WRITING_HW || [], window.WRITING_WK || [], window.WRITING_MOCK || []).find(x => x.id === id); return w ? (w.wk ? 'Writing ' : '') + (w.name || w.title) : 'Writing'; };
   const markCard = () => CHAM.fresh().map(x => `<a class="mkc" href="writing.html?t=${x.id}&k=${x.t}"><span><b>${MT.esc(wName(x.id))} · Task ${x.t} is marked</b></span><i>See my result</i></a>`).join('');
   const markLinks = id => CHAM.tasks(id).map(t => { const m = CHAM.get(id, t); return m ? `<a class="mkl" href="writing.html?t=${id}&k=${t}">Task ${t} marked<b>${MT.bandTxt(m.all)}</b></a>` : ''; }).join('');
   function bookCard(b, L) {
@@ -94,32 +94,36 @@
   }
   /* ✍️ bài về nhà Writing 1 Task (cô 30/12): dữ liệu WRITING_HW, lớp WRITING_HW_CLASSES */
   function wst(id) { const st = state(id, 'W', 'full'); return st && st.phase === 'done' ? { k: 'done', badge: '✓ Submitted' } : st && st.startedAt ? { k: 'work', badge: 'In progress' } : { k: 'new', badge: 'New' }; }
-  function hwShelf() {
-    const A = window.WRITING_HW || [], G = assigned().filter(g => g.w).map(g => g.w), all = inCls(window.WRITING_HW_CLASSES || []), L = A.filter(w => all || G.includes(w)); if (!L.length) return '';
-    return [0, 1].map(k => { const A2 = L.filter(w => w.only === k), M = A2.filter(w => w.star).concat(A2.filter(w => !w.star)); return M.length ? `<h3 class="hwh">Homework · Task ${k + 1}</h3><section class="pan hw ${k ? 'b17' : 'b18'}" aria-label="Homework Task ${k + 1}">${M.map(hwRow).join('')}</section>` : ''; }).join('');
-  }
-  function hwRow(w) { const s = wst(w.id), on = isWk(w.id), mt = CHAM.tasks(w.id), rest = w.only == null && mt.length === 1 && s.k === 'new' ? 3 - mt[0] : 0; /* đã chấm 1 Task → nút chính mở Task còn lại */ return `<div class="tt${on ? ' wkon' : ''}"><b>${w.star ? '<i class="hst" role="img" aria-label="Do first">★</i> ' : ''}${MT.esc(w.name)}${on ? '<i class="wkt">This week</i>' : ''}</b><span class="hk">${w.wk ? MT.esc(w.kind).replace(' · ', '<br>') : MT.esc(w.kind)}</span><div class="ex"><a class="fu ${s.k}" href="writing.html?t=${w.id}${rest ? '&k=' + rest : ''}" aria-label="${MT.esc(w.name)}, ${MT.esc(w.kind)}">${{ new: rest ? 'Start Task ' + rest : 'Start', work: 'Continue', done: s.badge }[s.k]}</a>${markLinks(w.id)}</div></div>`; }
-  /* ✍️ bộ Writing 5 tuần (cô 30/12): js/writing-weeks.js, mỗi tuần 1 đề đủ 2 Task */
-  function wkShelf() {
-    const G = assigned().filter(g => g.w).map(g => g.w), all = inCls(window.WRITING_WK_CLASSES || []), L = (window.WRITING_WK || []).filter(w => all || G.includes(w)); if (!L.length) return '';
-    return `<h3 class="hwh">Writing · Task 1 + Task 2</h3><section class="pan hw b16" aria-label="Writing week by week">${L.map(hwRow).join('')}</section>`;
-  }
-  function wCard(w) {
-    const st = state(w.id, 'W', 'full'), done = st && st.phase === 'done', work = st && st.startedAt && !done;
-    const k = done ? 'done' : work ? 'work' : 'new', href = `writing.html?t=${w.id}`;
-    return `<article class="tc bW">
-      <a class="cov" href="${href}"><span class="bk">Real test · ${MT.esc(w.date)}</span><b>Writing</b><span class="sk">Task 1 + Task 2</span>${svg('120 84', DOO[16], 'doo')}</a>
-      <div class="tb2"><div class="row"><span class="badge ${k}">${done ? '✓ Submitted' : work ? 'In progress' : 'New'}</span></div>
-      <div class="pcs"><span class="pcl">60 min · 150 + 250 words · your teacher marks it</span></div>
-      <a class="go ${k}" href="${href}">${done ? 'Review' : work ? 'Continue' : 'Start test'} <span>→</span></a>${done ? `<a class="wagain" href="${href}&again=1">🔄 Do it again</a>` : ''}</div></article>`;
-  }
+  function hwRow(w) { const s = wst(w.id), on = isWk(w.id), mt = CHAM.tasks(w.id), rest = w.only == null && mt.length === 1 && s.k === 'new' ? 3 - mt[0] : 0; /* đã chấm 1 Task → nút chính mở Task còn lại */ return `<div class="tt${on ? ' wkon' : ''}"><b>${w.star ? '<i class="hst" role="img" aria-label="Do first">★</i> ' : ''}${MT.esc(w.name)}${on ? '<i class="wkt">This week</i>' : ''}</b><span class="hk">${w.wk || w.br ? MT.esc(w.kind).replace(' · ', '<br>') : MT.esc(w.kind)}</span><div class="ex"><a class="fu ${s.k}" href="writing.html?t=${w.id}${rest ? '&k=' + rest : ''}" aria-label="${MT.esc(w.name)}, ${MT.esc(w.kind)}">${{ new: rest ? 'Start Task ' + rest : 'Start', work: 'Continue', done: s.badge }[s.k]}</a>${markLinks(w.id)}</div></div>`; }
   /* 🧠 cụm từ Core (cô 27/12): cô 28/12 mở cho IE701. Mở thêm lớp = thêm mã lớp vào DRILL_CLASSES */
   const DRILL_CLASSES = ['IE701'], isTester = () => { const m = MT.YA() && MT.YA().me(); return !!m && String(m.user).toLowerCase() === 'thedukeofgamers'; };
   const inCls = list => { const m = MT.YA() && MT.YA().me(); return isTester() || (!!m && list.includes(String(m.cls || '').toUpperCase().replace(/[^A-Z0-9]/g, ''))); };
-  const dCard = () => { if (!inCls(DRILL_CLASSES)) return ''; const s = MT.get('ielts-drill-c5') || {}, n = Object.values(s.ph || {}).filter(x => x.lv).length;
-    return `<article class="tc bW"><a class="cov" href="drill.html?c=5"><span class="bk">Task 2 · Core 5</span><b>Phrase Drill</b><span class="sk">Education · 24 phrases</span>${svg('120 84', DOO[17], 'doo')}</a>
-      <div class="tb2"><div class="row"><span class="badge ${n ? 'work' : 'new'}">${n ? `${n}/24 learned` : 'New'}</span></div><div class="pcs"><span class="pcl">10 min a day · review after 1, 3 and 7 days</span></div>
-      <a class="go ${n ? 'work' : 'new'}" href="drill.html?c=5">${n ? 'Continue' : 'Start'} <span>→</span></a></div></article>`; };
+  /* ✍️ mục Writing (cô 31/12): mỗi bộ 1 bìa, bấm bìa nào chỉ hiện bài của bộ đó. Em chỉ thấy bộ của lớp mình */
+  function mRow(w) {
+    const s = wst(w.id), on = MOCKW.open(w.mock) || s.k === 'done', dm = MOCKW.dm(w.mock), now = on && s.k !== 'done' && MOCKW.today(w.mock);
+    return `<div class="tt${now ? ' wkon' : ''}"><b>${MT.esc(w.name)}${now ? '<i class="wkt">Today</i>' : ''}</b><span class="hk">${on ? 'Task 1 + Task 2<br>60 minutes' : `In class${dm ? ' · ' + dm : ''}<br>60 minutes`}</span><div class="ex">${on ? `<a class="fu ${s.k}" href="writing.html?t=${w.id}">${{ new: 'Start test', work: 'Continue', done: s.badge }[s.k]}</a>` : '<span class="fu lock">Locked</span>'}</div>${markLinks(w.id)}</div>`;
+  }
+  function drillRow() {
+    const s = MT.get('ielts-drill-c5') || {}, n = Object.values(s.ph || {}).filter(x => x.lv).length;
+    return `<div class="tt"><b>Core 5</b><span class="hk">Education · 24 phrases<br>10 min a day</span><div class="ex"><a class="fu ${n ? 'work' : 'new'}" href="drill.html?c=5">${n ? `Continue · ${n}/24` : 'Start'}</a></div></div>`;
+  }
+  function wShelf() {
+    const G = assigned().filter(g => g.w).map(g => g.w), see = (A, C) => { const all = inCls(C || []); return (A || []).filter(w => all || G.includes(w)); };
+    const hw = see(window.WRITING_HW, window.WRITING_HW_CLASSES), star = k => { const A = hw.filter(w => w.only === k); return A.filter(w => w.star).concat(A.filter(w => !w.star)); };
+    const real = (window.WRITING || []).map(w => Object.assign({}, w, { name: w.date, kind: 'Task 1 + Task 2 · 60 minutes', wk: w.wk || 0, br: 1 }));
+    const L = [
+      { k: 201, col: 'b21', a: 'In class', b: 'Mock Test', d: DSP[2], L: see(window.WRITING_MOCK, window.WRITING_MOCK_CLASSES), row: mRow },
+      { k: 202, col: 'b16', a: 'Homework', b: '5 Weeks', d: DOO[17], L: see(window.WRITING_WK, window.WRITING_WK_CLASSES) },
+      { k: 203, col: 'b18', a: 'Homework', b: 'Task 1', d: DOO[18], L: star(0) },
+      { k: 204, col: 'b17', a: 'Homework', b: 'Task 2', d: DOO[17], L: star(1) },
+      { k: 205, col: 'b19', a: 'Extra', b: 'Phrases', d: DOO[19], L: inCls(DRILL_CLASSES) ? [{ id: 'drill' }] : [], row: drillRow, free: 1 },
+      { k: 206, col: 'b20', a: 'Extra', b: 'Real Test', d: DOO[16], L: real },
+    ].filter(g => g.L.length), on = L.find(g => g.k === openBook);
+    return `<div class="shelf">${L.map(g => {
+      const n = g.free ? 0 : g.L.filter(w => wst(w.id).k === 'done').length, wk = g.L.some(w => isWk(w.id)), now = g.k === 201 && g.L.some(w => MOCKW.open(w.mock) && MOCKW.today(w.mock) && wst(w.id).k !== 'done');
+      return `<button type="button" class="bkv wg ${g.col}" data-b="${g.k}" aria-expanded="${g === on}" aria-label="${g.b}, ${g.a}${n ? `, ${n} of ${g.L.length} done` : ''}"><small>${g.a}</small><b>${g.b}</b>${svg('120 84', g.d, 'doo')}${n ? `<i class="rib">${n}/${g.L.length}</i>` : ''}${now ? '<i class="wkt">Today</i>' : wk ? '<i class="wkt">This week</i>' : ''}</button>`;
+    }).join('')}${on ? `<section class="pan hw ${on.col}" aria-label="${on.b}, ${on.a}">${on.L.map(on.row || hwRow).join('')}</section>` : ''}</div>`;
+  }
   /* 🎤 Speaking (cô 28/12): 15 đề Forecast + Core cho lớp sắp thi. Mở thêm lớp = thêm mã lớp vào SPEAK_CLASSES */
   const SPEAK_CLASSES = ['IE701', 'IE603', 'IEO602', 'IE503'], SPEAK_PART = ['IEO602', 'IE503']; // SPEAK_PART: luyện từng Part, mỗi Part cũng nộp cho cô (js/speaking.js PART_CLASSES)
   const canSpeak = () => inCls(SPEAK_CLASSES);
@@ -146,7 +150,7 @@
     if (skill === 'S' && !canSpeak()) skill = 'L';
     if (skill === 'S') return `<div class="tool">${SEG()}</div>${sShelf()}
       <p class="note how">Forecast Q1 2027 · ${inCls(SPEAK_PART) ? 'Practise one part at a time, then press Submit.' : 'Your full test goes to your teacher.'}</p>`;
-    if (skill === 'W') return `<div class="tool">${SEG()}</div>${wkShelf()}${hwShelf()}<div class="grid">${(window.WRITING || []).map(wCard).join('') + dCard() || '<p class="empty">No writing tests yet.</p>'}</div>`;
+    if (skill === 'W') return `<div class="tool">${SEG()}</div>${wShelf()}`;
     const cat = window.CATALOG || [];
     if (!cat.length) return '<p class="empty">No tests yet.</p>';
     const books = [...new Set(cat.map(t => t.book))].sort((a, b) => b - a);
@@ -214,7 +218,7 @@
   async function boot() {
     const YA = MT.YA();
     if (YA && !YA.me()) await YA.require(MT.YA_OPTS);
-    who(); render(); loadGiao(); CHAM.load().then(render); if (window.PUSH) PUSH.check();
+    who(); render(); loadGiao(); CHAM.load().then(render); MOCKW.load().then(render); if (window.PUSH) PUSH.check();
     // cô 30/12: cô đổi lớp cho em → yumi-auth tải lớp mới sau khi trang đã vẽ; thấy đổi thì vẽ lại, em không phải đăng nhập lại
     const cls = () => String((YA && YA.me() || {}).cls || ''); let c = cls(), n = 0;
     const t = setInterval(() => { if (cls() && cls() !== c) { c = cls(); who(); render(); } if (++n >= 20) clearInterval(t); }, 1000);

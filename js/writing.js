@@ -3,7 +3,7 @@
   'use strict';
   const $ = s => document.querySelector(s);
   const P = new URLSearchParams(location.search);
-  const T = (window.WRITING || []).concat(window.WRITING_HW || [], window.WRITING_WK || []).find(w => w.id === P.get('t')) || (window.WRITING || [])[0];
+  const T = (window.WRITING || []).concat(window.WRITING_HW || [], window.WRITING_WK || [], window.WRITING_MOCK || []).find(w => w.id === P.get('t')) || (window.WRITING || [])[0];
   if (!T) { document.body.innerHTML = '<p style="padding:2rem">Test not found. <a href="./">All tests</a></p>'; return; }
   const KEY = MT.key(T.id, 'W', 'full'), HW = T.only != null, TK = HW ? [T.only] : [0, 1], // HW = bài về nhà 1 Task (cô 30/12)
     MIN = [150, 250];
@@ -107,6 +107,10 @@
     if (picking || view === 'mark') return; // đang xem bài chấm: chưa hỏi chế độ
     COACH.bar(S.phase === 'work' && S.md === 'coach', S.off);
     if (S.phase !== 'work' || S.md) return;
+    if (T.mock && !S.startedAt) { // mock trên lớp: không nhắc, đồng hồ chạy ngay khi bấm Start (tính cả lúc lập dàn ý)
+      picking = true; document.body.classList.add('premock');
+      modal(`<b>${esc(T.name)}</b><small>Task 1 + Task 2 · 60 minutes.<br>The clock starts when you press Start.</small>`, [['Start', 'green', () => { picking = false; S.md = 'real'; S.startedAt = Date.now(); save(); document.body.classList.remove('premock'); render(); if (innerWidth > 820) ta.focus(); }]]); return;
+    }
     if (S.startedAt) { S.md = 'real'; save(); return; }
     picking = true; S.md = HW ? 'coach' : await COACH.choose(); picking = false; save(); COACH.bar(S.md === 'coach'); COACH.tour([[COACH.HI[S.md], 'hi']].concat(S.md === 'coach' ? [[COACH.line('focus'), 'focus', COACH.FOCUS]] : [])); if (!HW || innerWidth > 820) ta.focus(); // điện thoại: thấy đề trước
   }
@@ -191,7 +195,7 @@
     const tl = hms(S.el) + (LIMIT === Infinity ? ' (không giới hạn giờ)' : S.el > LIMIT ? ` (giới hạn ${LM} phút → QUÁ GIỜ ${Math.ceil((S.el - LIMIT) / 60)} phút)` : ` (giới hạn ${LM} phút – trong giờ)`) + (HW ? `\nChecklist: ${(S.ck || []).length}/${T.chk.length} mục em đã tự tích` : `\nTask 1: ${hms((S.tt || [0])[0])} · Task 2: ${hms((S.tt || [0, 0])[1])}`) + `\nChế độ: ${COACH.MODES[S.md] || COACH.MODES.real}` + (S.md === 'coach' ? `\nLời nhắc: ${(S.nd || []).filter(x => !x[3]).map(x => `${COACH.NAMES[x[0]] || x[0]} (phút ${Math.floor(x[1] / 60)})`).join(', ') || 'không có'}${S.off ? ' · em đã tắt nhắc' : ''}` : '');
     const secs = ['Task 1', 'Task 2'], TK = need();
     return {
-      app: 'btvn', mailNow: true, unit: 'IELTS Mock', title: `${HW ? `IELTS Writing – BTVN ${T.name} – ${T.kind}` : `${T.wk ? `IELTS Writing – Tuần ${T.wk}` : `IELTS Mock – Writing ${T.date}`} – ${need().length > 1 ? 'Task 1 + Task 2' : `Task ${need()[0] + 1}`}`}${S.redo ? ` – LÀM LẠI lần ${S.redo + 1}` : ''}`, name: m.name || '', cls: m.cls || '', redo: S.redo || 0,
+      app: 'btvn', mailNow: true, unit: 'IELTS Mock', title: `${HW ? `IELTS Writing – BTVN ${T.name} – ${T.kind}` : `${T.mock ? `MOCK TEST Writing ${T.mock} (trên lớp)` : T.wk ? `IELTS Writing – Tuần ${T.wk}` : `IELTS Mock – Writing ${T.date}`} – ${need().length > 1 ? 'Task 1 + Task 2' : `Task ${need()[0] + 1}`}`}${S.redo ? ` – LÀM LẠI lần ${S.redo + 1}` : ''}`, name: m.name || '', cls: m.cls || '', redo: S.redo || 0,
       attempt: 1, canRetry: false, startedAt: S.startedAt ? new Date(S.startedAt).toISOString() : null, submittedAt: new Date(S.at).toISOString(),
       timeTakenSec: S.el, leaves: S.leaves, score: 0, total: 0,
       sections: secs.map((id, i) => TK.includes(i) && ({ id, title: `${id} · ${n[i]} words (cần ${MIN[i]}+)`, score: 0, total: 1, pending: true })).filter(Boolean),
@@ -234,9 +238,10 @@
   $('#wredo').onclick = again; $('#wold').onclick = viewPast;
 
   async function boot() {
-    T.title = T.title || `${T.name} · ${T.kind}`; $('#tTitle').textContent = `IELTS Writing · ${T.title}`; document.title = `IELTS Writing – ${T.date || T.name}`;
+    T.title = T.title || (T.mock ? `MOCK TEST ${T.mock} · Writing` : `${T.name} · ${T.kind}`); $('#tTitle').textContent = T.mock ? T.title : `IELTS Writing · ${T.title}`; document.body.classList.toggle('mock', !!T.mock); document.title = `IELTS Writing – ${T.date || T.name}`;
     document.body.classList.toggle('one', HW); if (HW) $('#wtabs').hidden = true;
     const YA = MT.YA(); if (YA && !YA.me()) await YA.require(MT.YA_OPTS);
+    if (T.mock) { await MOCKW.load(); if (!MOCKW.open(T.mock) && !S.startedAt) { const d = MOCKW.dm(T.mock); $('.ebar').hidden = $('#wtabs').hidden = true; $('.warea').innerHTML = `<div class="wlock"><b>${esc(T.name)}</b><p>You will do this test in class${d ? ' on ' + d : ''}.</p><a class="btn green" href="./">All tests</a></div>`; return; } }
     await CHAM.load(); if (!HW && need().length === 1) { LIMIT = need()[0] ? 2400 : 1200; LM = LIMIT / 60; }
     show(HW ? T.only : +P.get('k') === 1 ? 0 : +P.get('k') === 2 && (S.phase === 'work' || MK(1)) ? 1 : S.cur || 0); render();
     if (S.phase === 'done' && !S.sent) send();
@@ -244,6 +249,6 @@
     if (P.has('again') && S.phase === 'done' && S.sent) again();
   }
   let lastAct = Date.now(); ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchmove', 'scroll'].forEach(k => document.addEventListener(k, () => { lastAct = Date.now(); }, { capture: true, passive: true }));
-  boot().then(() => { if (window.LIVE) LIVE.start({ id: T.id, s: 'W', m: 'full', title: T.title, me: () => MT.YA() && MT.YA().me(), // cô theo dõi trực tiếp (cô 29/12)
+  boot().then(() => { if (window.LIVE && !$('.wlock')) LIVE.start({ id: T.id, s: 'W', m: 'full', title: T.title, me: () => MT.YA() && MT.YA().me(), // cô theo dõi trực tiếp (cô 29/12)
     get: () => ({ el: S.md ? S.el : 0, ph: S.phase, md: S.md, cur: S.cur + 1, nd: S.nd, act: lastAct, aw: away, lv: S.leaves, la: S.el - quiet, w: [words(S.t[0]), words(S.t[1])].join('/') }) }); });
 })();
