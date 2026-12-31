@@ -10,6 +10,9 @@
   const fresh = () => ({ i: 0, phase: 'work', md: null, job: null, startedAt: null, el: 0, leaves: 0, st: {}, at: null, sent: false, notes: '' });
   let S = MT.get(KEY) || fresh();
   const save = () => MT.set(KEY, S);
+  /* Lớp luyện từng Part ở nhà (cô 31/12): P1, P2, P3 cũng nộp cho cô. Lớp sắp thi chỉ nộp full test. AI vẫn chỉ chấm full test. */
+  const PART_CLASSES = ['IEO602', 'IE503'];
+  const canSub = () => { if (M === 'full' || MT.tester()) return true; const m = MT.YA() && MT.YA().me(); return !!m && PART_CLASSES.includes(String(m.cls || '').toUpperCase().replace(/[^A-Z0-9]/g, '')); };
   const hasWork = T.p1.some(x => x.st) && (M === 'full' || M === 'p1');
 
   /* ---------- AI chấm (máy chủ riêng apps-script/speaking-ai). '' = tắt. Ai được chấm, có hiện điểm hay không: máy chủ quyết (USERS, SHOW) */
@@ -212,17 +215,17 @@
   const quiet = () => ST.map((s, i) => i).filter(i => S.st[i] && S.st[i].say === 0);
   async function review() {
     bar(); const done = S.phase === 'done', q = quiet(), has = await Promise.all(ST.map((_, i) => getClip(i)));
-    const head = M !== 'full' ? '<p class="done2">✅ Practice finished. Bấm ▶ nghe lại, rồi mở 💡 để so với Core.</p>'
+    const sub = canSub(), head = !sub ? '<p class="done2">✅ Practice finished. Bấm ▶ nghe lại, rồi mở 💡 để so với Core.</p>'
       : done ? (S.sent || P.has('nosend') ? '<p class="done2">✅ Submitted. Your teacher will listen and give you feedback.</p>' : '<p class="done2 wait">⏳ Sending your recording to your teacher… Em đừng đóng trang nhé.</p>')
         : `<p>Em nghe lại rồi bấm nộp cho cô.</p>${q.length ? `<p class="warn">Có ${q.length} câu máy chưa nghe thấy tiếng em.</p>` : ''}`;
-    let html = `<h2>${done || M !== 'full' ? 'Your answers' : 'You’ve finished! 🎉'}</h2>${head}<div class="sbt">${!done && M === 'full' ? '<button type="button" class="btn green big" id="sb">Submit ➤</button>' : ''}<button type="button" class="btn ghost" id="ra">🔄 Do it again</button></div><div id="aibox"></div><div class="rv">`, lp = 0;
+    let html = `<h2>${done || !sub ? 'Your answers' : 'You’ve finished! 🎉'}</h2>${head}<div class="sbt">${!done && sub ? '<button type="button" class="btn green big" id="sb">Submit ➤</button>' : ''}<button type="button" class="btn ghost" id="ra">🔄 Do it again</button></div><div id="aibox"></div><div class="rv">`, lp = 0;
     ST.forEach((s, i) => {
       if (s.p !== lp) { lp = s.p; html += `<h3>Part ${s.p}</h3>`; } const x = S.st[i] || {};
       html += `<div class="ra"><button type="button" data-i="${i}" ${has[i] ? '' : 'disabled title="The recording is on the device you used"'} aria-label="Listen to this answer">▶</button><p><b>${esc(s.q)}</b><br><span class="soft">${x.say === 0 ? '<span class="warn">No voice heard</span>' : mmss(x.say || x.dur || 0) + (x.gaps ? ` · ${x.gaps} long pause${x.gaps > 1 ? 's' : ''}` : '')}</span></p><details><summary>💡 Core</summary>${hint(s)}</details></div>`;
     });
     card.innerHTML = html + '</div>'; aiUi();
     if ($('#sb')) $('#sb').onclick = () => modal(`Em chắc chắn muốn nộp bài chưa?${q.length ? `<small>⚠️ ${q.length} câu chưa nghe thấy tiếng em.</small>` : ''}<small>Nộp xong vẫn làm lại được.</small>`, [['Chưa', 'ghost', null], ['Nộp bài', 'green', () => { S.phase = 'done'; S.at = Date.now(); S.sid = 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); save(); review(); send().then(aiGo); }]]);
-    $('#ra').onclick = () => { if (done && !S.sent && !P.has('nosend')) { toast('Wait – your recording is still being sent.'); return; } modal(`Em muốn làm lại từ đầu?<small>${done ? 'Bài đã nộp cô vẫn giữ.' : M === 'full' ? 'Bản thu này chưa nộp, sẽ bị xóa.' : 'Bản thu cũ sẽ bị xóa.'}</small>`, [['Không', 'ghost', null], ['Làm lại', 'green', restart]]); };
+    $('#ra').onclick = () => { if (done && !S.sent && !P.has('nosend')) { toast('Wait – your recording is still being sent.'); return; } modal(`Em muốn làm lại từ đầu?<small>${done ? 'Bài đã nộp cô vẫn giữ.' : sub ? 'Bản thu này chưa nộp, sẽ bị xóa.' : 'Bản thu cũ sẽ bị xóa.'}</small>`, [['Không', 'ghost', null], ['Làm lại', 'green', restart]]); };
     card.querySelectorAll('.ra>button').forEach(b => { b.onclick = async () => {
       const on = b.classList.contains('on'); card.querySelectorAll('.ra>button').forEach(x => { x.classList.remove('on'); x.textContent = '▶'; }); au.pause(); if (on) return;
       const c = await getClip(+b.dataset.i); if (!c) return; if (au._u) URL.revokeObjectURL(au._u); au._u = URL.createObjectURL(c.raw || new Blob([c.mp3], { type: 'audio/mpeg' })); au.src = au._u;
@@ -244,10 +247,10 @@
   async function payload() {
     const m = (MT.YA() && MT.YA().me()) || {}, au3 = await files(), at = {}; if (!au3.length) throw new Error('no recording');
     const items = ST.map((s, i) => { const x = S.st[i] || {}, a = at[s.p] || 0; at[s.p] = a + (x.dur || 0) + 0.5; return { sec: 'Part ' + s.p, n: s.n, q: s.q, ans: x.say === 0 ? '(không nghe thấy tiếng)' : `nói ${mmss(x.say || x.dur || 0)}${x.gaps ? ` · ${x.gaps} quãng im ≥ 2 giây` : ''}${x.lead >= 3 ? ` · chờ ${Math.round(x.lead)} giây mới nói` : ''}${x.rp ? ' · nghe lại câu hỏi' : ''}${x.ag ? ` · nói lại ${x.ag} lần` : ''}${x.h ? ' · mở gợi ý Core' : ''}${x.sh ? ' · mở chữ câu hỏi' : ''}`, correct: `phút ${mmss(a)} trong file Part ${s.p}`, ok: null }; });
-    return { app: 'btvn', unit: 'IELTS Mock', title: `IELTS Mock – Speaking Test ${T.n}${S.redo ? ` – LÀM LẠI lần ${S.redo + 1}` : ''}`, name: m.name || '', cls: m.cls || '', attempt: 1, canRetry: false,
+    return { app: 'btvn', unit: M === 'full' ? 'IELTS Mock' : 'IELTS Speaking', title: `${M === 'full' ? `IELTS Mock – Speaking Test ${T.n}` : `IELTS Speaking – Test ${T.n} · Part ${M[1]} (luyện)`}${S.redo ? ` – LÀM LẠI lần ${S.redo + 1}` : ''}`, name: m.name || '', cls: m.cls || '', attempt: 1, canRetry: false,
       startedAt: S.startedAt ? new Date(S.startedAt).toISOString() : null, submittedAt: new Date(S.at).toISOString(), timeTakenSec: S.el, leaves: S.leaves, score: 0, total: 0, wantsAudio: true,
-      sections: [1, 2, 3].map(p => ({ id: 'Part ' + p, title: 'Part ' + p, score: 0, total: 1, pending: true })), items, audios: au3,
-      extras: [{ label: '🎤 Đề', text: `Speaking Test ${T.n} · Part 2: ${T.p2.t}\nCore: ${T.p2.core}\nChế độ: ${S.md === 'coach' ? 'Luyện có gợi ý Core' : 'Thi thật'}` }].concat(S.notes.trim() ? [{ label: 'Ghi chú Part 2 của em', text: S.notes.trim().slice(0, 2900) }] : []) };
+      sections: [1, 2, 3].filter(p => M === 'full' || p === +M[1]).map(p => ({ id: 'Part ' + p, title: 'Part ' + p, score: 0, total: 1, pending: true })), items, audios: au3,
+      extras: [{ label: '🎤 Đề', text: `Speaking Test ${T.n}${M === 'full' || M === 'p2' ? ` · Part 2: ${T.p2.t}\nCore: ${T.p2.core}` : ` · Part ${M[1]}`}\nChế độ: ${S.md === 'coach' ? 'Luyện có gợi ý Core' : 'Thi thật'}` }].concat(S.notes.trim() ? [{ label: 'Ghi chú Part 2 của em', text: S.notes.trim().slice(0, 2900) }] : []) };
   }
   let sending = false, sendState = '';
   async function post(p) {
@@ -256,7 +259,7 @@
     if (!j.ok && j.auth && YA) { await YA.authFailed(MT.YA_OPTS); return post(p); } if (!j.ok) throw new Error(j.error || 'server error');
   }
   async function send() {
-    if (sending || M !== 'full' || S.phase !== 'done' || S.sent || P.has('nosend')) return; sending = true; sendState = 'sending'; sendUi();
+    if (sending || !canSub() || S.phase !== 'done' || S.sent || P.has('nosend')) return; sending = true; sendState = 'sending'; sendUi();
     try { await post(await payload()); S.sent = true; save(); sendState = 'ok'; } catch (e) { sendState = /no recording/.test(e.message) ? 'none' : 'err'; }
     sending = false; sendUi(); if (S.sent) review();
   }

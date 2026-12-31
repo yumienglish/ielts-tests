@@ -114,13 +114,13 @@
       <div class="tb2"><div class="row"><span class="badge ${n ? 'work' : 'new'}">${n ? `${n}/24 learned` : 'New'}</span></div><div class="pcs"><span class="pcl">10 min a day · review after 1, 3 and 7 days</span></div>
       <a class="go ${n ? 'work' : 'new'}" href="drill.html?c=5">${n ? 'Continue' : 'Start'} <span>→</span></a></div></article>`; };
   /* 🎤 Speaking (cô 28/12): 15 đề Forecast + Core cho lớp sắp thi. Mở thêm lớp = thêm mã lớp vào SPEAK_CLASSES */
-  const SPEAK_CLASSES = ['IE701', 'IE603'];
+  const SPEAK_CLASSES = ['IE701', 'IE603', 'IEO602', 'IE503'], SPEAK_PART = ['IEO602', 'IE503']; // SPEAK_PART: luyện từng Part, mỗi Part cũng nộp cho cô (js/speaking.js PART_CLASSES)
   const canSpeak = () => inCls(SPEAK_CLASSES);
   // cô 29/12: 3 bìa, mỗi bìa 5 đề, bấm bìa → ô Test có sẵn Full test + P1–P3 (chia theo số, không theo chủ đề, để không lộ câu Part 2)
   function sTile(t) {
     const st = state(t.id, 'S', 'full'), k = !st ? 'new' : st.phase === 'done' ? 'done' : st.startedAt ? 'work' : 'new', href = `speaking.html?t=${t.id}`;
     return `<div class="tt"><b>Test ${t.n}</b><div class="ex"><a class="fu ${k}" href="${href}">${{ new: 'Full test', work: 'Continue', done: '✓ Submitted' }[k]}</a>` + [1, 2, 3].map(p => {
-      const q = state(t.id, 'S', 'p' + p), d = q && q.phase === 'review';
+      const q = state(t.id, 'S', 'p' + p), d = q && (q.phase === 'done' || q.phase === 'review' && !inCls(SPEAK_PART));
       return `<a class="pn ${d ? 'done' : 'new'}" href="${href}&m=p${p}" aria-label="Test ${t.n} Part ${p}">${d ? '✓ ' : ''}P${p}</a>`;
     }).join('') + '</div></div>';
   }
@@ -138,7 +138,7 @@
   function testsView() {
     if (skill === 'S' && !canSpeak()) skill = 'L';
     if (skill === 'S') return `<div class="tool">${SEG()}</div>${sShelf()}
-      <p class="note how">Forecast Q1 2027 · Your full test goes to your teacher.</p>`;
+      <p class="note how">Forecast Q1 2027 · ${inCls(SPEAK_PART) ? 'Practise one part at a time, then press Submit.' : 'Your full test goes to your teacher.'}</p>`;
     if (skill === 'W') return `<div class="tool">${SEG()}</div>${wkShelf()}${hwShelf()}<div class="grid">${(window.WRITING || []).map(wCard).join('') + dCard() || '<p class="empty">No writing tests yet.</p>'}</div>`;
     const cat = window.CATALOG || [];
     if (!cat.length) return '<p class="empty">No tests yet.</p>';
