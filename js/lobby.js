@@ -53,32 +53,35 @@
       return `<a class="pn ${q.k}" href="test.html?t=${t.id}&s=${s}&m=p${p.n}" title="${pl} ${p.n} · Questions ${p.range}" aria-label="${pl} ${p.n}">${q.k === 'done' ? '✓ ' : ''}P${p.n}</a>`;
     }).join('') + '</div>';
   }
-  /* 📌 Đề cô giao (cô 30/12): data/giao.json {lớp: [{id, s: 'LR' | 'L' | 'R', at, due?}]}, sửa bằng D:/Syllabus/.claude/scripts/giao_de.py.
+  /* 📌 Đề cô giao (cô 30/12): data/giao.json {lớp: [{id, s: 'LR' | 'L' | 'R' | 'W', at, due?, done?: {mã em: phần cô đã nhận / chấm ngoài web: 'L', 'R', '1', '2', '12'}}]}, sửa bằng D:/Syllabus/.claude/scripts/giao_de.py.
      Thẻ to trên cùng tới khi em làm xong (sửa câu sai xong); xong hết thì còn 1 dòng nhỏ. Tài khoản mẫu thấy đề của mọi lớp. */
   let GIAO = {};
   async function loadGiao() { try { const r = await fetch('data/giao.json?x=' + Date.now(), { cache: 'no-store' }); if (r.ok) { GIAO = await r.json(); render(); } } catch (_) {} }
+  const maEm = u => { let h = 2166136261; for (const c of String(u || '').toLowerCase()) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h.toString(36); }; // không để tên đăng nhập trong tệp công khai
   function assigned() {
-    const o = [];
+    const o = [], me = MT.YA() && MT.YA().me(), rcv = g => isTester() ? '' : String((g.done || {})[maEm(me && me.user)] || '');
     Object.keys(GIAO || {}).forEach(c => { if (inCls([c])) (GIAO[c] || []).forEach(g => {
-      const w = g.s === 'W' && (window.WRITING_HW || []).concat(window.WRITING_WK || []).find(x => x.id === g.id); if (w) { if (!o.some(x => x.t === w)) { const st = wst(w.id); o.push({ c, t: w, w, L: [{ s: 'W', st }], due: g.due, left: st.k === 'done' ? 0 : 1 }); } return; }
+      const w = g.s === 'W' && (window.WRITING_HW || []).concat(window.WRITING_WK || []).find(x => x.id === g.id); if (w) { if (!o.some(x => x.t === w)) { const R = rcv(g), two = w.only == null, st = R.includes('1') && R.includes('2') || R && !two ? { k: 'done', badge: '✓ Marked' } : wst(w.id); o.push({ c, t: w, w, L: [{ s: 'W', st }], due: g.due, part: two && R.length === 1 ? 3 - R : 0, left: st.k === 'done' ? 0 : 1 }); } return; }
       const t = (window.CATALOG || []).find(x => x.id === g.id); if (!t) return;
-      const L = ['L', 'R'].filter(s => String(g.s || 'LR').includes(s) && t[s]).map(s => ({ s, st: status(t.id, s, 'full') }));
+      const L = ['L', 'R'].filter(s => String(g.s || 'LR').includes(s) && t[s]).map(s => ({ s, st: rcv(g).includes(s) ? { k: 'done', badge: '✓ Done' } : status(t.id, s, 'full') }));
       const o2 = o.find(x => x.t === t); if (L.length && !o2) o.push({ c, t, L, due: g.due, left: L.filter(x => x.st.k !== 'done').length });
     }); });
     return o;
   }
-  const wkNow = () => { const Q = assigned().filter(g => g.left); return isTester() ? Q : Q.slice(0, 1); }; // chỉ 1 đề mang nhãn, đề sau chờ
+  // cô 31/12: mỗi lớp chỉ nhắc 1 đề L + R và 1 bài Writing; xong bài đó thì bài sau mới hiện (không có dòng "Next")
+  const wkNow = () => { const seen = {}; return assigned().filter(g => { const k = g.c + (g.w ? 'W' : 'T'); return g.left && !seen[k] && (seen[k] = 1); }).sort((a, b) => a.c < b.c ? -1 : a.c > b.c ? 1 : !!a.w - !!b.w); };
   const isWk = id => wkNow().some(g => g.t.id === id);
   function weekCard() {
-    const A = assigned(), Q = A.filter(g => g.left), P = wkNow(), nx = isTester() ? null : Q[1], t2 = g => g.w ? `${g.w.wk ? 'Writing ' : ''}${MT.esc(g.w.name)} · ${MT.esc(g.w.kind)}` : `Cam ${g.t.book} Test ${g.t.test}`;
+    const A = assigned(), P = wkNow(), t2 = g => g.w ? `${g.w.wk ? 'Writing ' : ''}${MT.esc(g.w.name)} · ${MT.esc(g.w.kind)}` : `Cam ${g.t.book} Test ${g.t.test}`;
     if (!A.length) return '';
     if (!P.length) return `<div class="wkok">✓ This week: ${t2(A[A.length - 1])} done</div>`;
-    return P.map(g => {
+    const H = P.map(g => {
       const due = /^\d{4}-\d\d-\d\d$/.test(g.due || '') ? `<span class="wdue">Due ${+g.due.slice(8)}/${+g.due.slice(5, 7)}</span>` : '';
       return `<section class="wk" aria-label="This week"><div class="wcv ${g.w ? 'b18' : 'b' + g.t.book}" aria-hidden="true">${g.w ? (g.w.wk ? `<small>Week</small><b>${g.w.wk}</b>` : `<small>Task</small><b>${g.w.only + 1}</b>`) : `<small>Cam</small><b>${g.t.book}</b>`}</div>
         <div class="wti"><span class="wtag">This week</span>${due}${isTester() ? `<span class="wdue">${MT.esc(g.c)}</span>` : ''}<h2${g.w ? ' class="lg"' : ''}>${t2(g)}</h2></div>
-        <div class="wbt">${g.L.map(({ s, st }) => `<a class="wb ${st.k}" href="${s === 'W' ? `writing.html?t=${g.t.id}` : `test.html?t=${g.t.id}&s=${s}&m=full`}">${ic(s)}<span><b>${{ L: 'Listening', R: 'Reading', W: 'Writing' }[s]}</b><small>${{ new: 'Start', work: 'Continue', fix: st.badge.replace('🔁 ', ''), done: st.badge }[st.k]}</small></span></a>`).join('')}</div>${nx ? `<p class="wnx">Next: ${t2(nx)}</p>` : ''}</section>`;
+        <div class="wbt">${g.L.map(({ s, st }) => `<a class="wb ${st.k}" href="${s === 'W' ? `writing.html?t=${g.t.id}${g.part ? '&k=' + g.part : ''}` : `test.html?t=${g.t.id}&s=${s}&m=full`}">${ic(s)}<span><b>${{ L: 'Listening', R: 'Reading', W: 'Writing' }[s]}</b><small>${g.part && st.k === 'new' ? `Task ${g.part}` : { new: 'Start', work: 'Continue', fix: st.badge.replace('🔁 ', ''), done: st.badge }[st.k]}</small></span></a>`).join('')}</div></section>`;
     }).join('');
+    return P.length > 1 ? `<div class="wk2">${H}</div>` : H;
   }
   function bookCard(b, L) {
     const all = L.reduce((a, t) => a + (t.L ? 1 : 0) + (t.R ? 1 : 0), 0), done = L.reduce((a, t) => a + ['L', 'R'].filter(s => t[s] && status(t.id, s, 'full').k === 'done').length, 0), on = openBook === b;

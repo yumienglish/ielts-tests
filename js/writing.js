@@ -221,7 +221,7 @@
     T.title = T.title || `${T.name} · ${T.kind}`; $('#tTitle').textContent = `IELTS Writing · ${T.title}`; document.title = `IELTS Writing – ${T.date || T.name}`;
     document.body.classList.toggle('one', HW); if (HW) $('#wtabs').hidden = true;
     const YA = MT.YA(); if (YA && !YA.me()) await YA.require(MT.YA_OPTS);
-    show(HW ? T.only : S.cur || 0); render();
+    show(HW ? T.only : S.phase === 'work' && +P.get('k') === 2 ? 1 : S.cur || 0); render();
     if (S.phase === 'done' && !S.sent) send();
     pickMode();
     if (P.has('again') && S.phase === 'done' && S.sent) again();

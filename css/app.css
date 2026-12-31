@@ -355,7 +355,8 @@ body.lobby{background:#f4f3fb radial-gradient(#dcdaf0 1.1px,transparent 1.3px) 0
 .wb:hover{transform:translateY(-2px);box-shadow:0 7px 0 #2c2470}.wb:active{transform:translateY(4px);box-shadow:0 1px 0 #2c2470}.wb:focus-visible{outline:3px solid #3b2600;outline-offset:3px}
 .wb .ic{width:30px;height:30px;flex:none}.wb b{display:block;font-size:1.25rem;line-height:1.2}.wb small{font-size:1rem;font-weight:700;color:#ffdf9c}
 .wb.done{background:#e3f4ea;color:#17694a;box-shadow:none}.wb.done small{color:inherit}
-.wnx{flex:1 0 100%;margin:0;font-weight:700}
+.wk2{display:grid;grid-template-columns:1fr 1fr;gap:1.1rem;margin:0 0 1rem}.wk2 .wk{margin:0;align-content:space-between;gap:1rem 1.2rem}.wk2 .wti{flex:1 1 0}.wk2 .wti h2.lg{font-size:1.5rem}.wk2 .wbt{flex:1 0 100%}.wk2 .wcv{flex-basis:4.6rem;height:5.8rem}.wk2 .wcv b{font-size:2rem}
+@media (max-width:900px){.wk2{grid-template-columns:1fr}}
 .wkok{color:#17694a;background:#e3f4ea;border-radius:12px;padding:.5rem 1rem;margin:0 0 .8rem;font-weight:700}
 .wkt{font-style:normal;font-weight:800;font-size:.88rem;line-height:1;color:#fff;background:#c8321f;border-radius:7px;padding:.35rem .5rem;white-space:nowrap}
 .bkv .wkt{position:absolute;left:50%;bottom:-.7rem;transform:translateX(-50%);z-index:2}.bkv:has(.wkt){box-shadow:0 0 0 4px #ffb52e}
