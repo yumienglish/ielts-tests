@@ -66,7 +66,7 @@
   function assigned() {
     const o = [], me = MT.YA() && MT.YA().me(), rcv = g => isTester() ? '' : String((g.done || {})[maEm(me && me.user)] || '');
     Object.keys(GIAO || {}).forEach(c => { if (inCls([c])) (GIAO[c] || []).forEach(g => {
-      const w = g.s === 'W' && (window.WRITING_HW || []).concat(window.WRITING_WK || []).find(x => x.id === g.id); if (w) { if (!o.some(x => x.t === w)) { const R = rcv(g), two = w.only == null, st = R.includes('1') && R.includes('2') || R && !two ? { k: 'done', badge: '✓ Marked' } : wst(w.id); o.push({ c, t: w, w, L: [{ s: 'W', st }], due: g.due, part: two && R.length === 1 ? 3 - R : 0, left: st.k === 'done' ? 0 : 1 }); } return; }
+      const w = g.s === 'W' && (window.WRITING_HW || []).concat(window.WRITING_WK || [], window.WRITING_MOCK || []).find(x => x.id === g.id); if (w) { if (w.mock && !MOCKW.open(w.mock)) return; /* Mock Test giao về nhà (cô 1/1/2027): chỉ nhắc khi đề đã mở */ if (!o.some(x => x.t === w)) { const R = rcv(g), two = w.only == null, st = R.includes('1') && R.includes('2') || R && !two ? { k: 'done', badge: '✓ Marked' } : wst(w.id); o.push({ c, t: w, w, L: [{ s: 'W', st }], due: g.due, part: two && R.length === 1 ? 3 - R : 0, left: st.k === 'done' ? 0 : 1 }); } return; }
       const t = (window.CATALOG || []).find(x => x.id === g.id); if (!t || !MOCKL.open(t.id)) return;
       const L = ['L', 'R'].filter(s => String(g.s || 'LR').includes(s) && t[s]).map(s => ({ s, st: rcv(g).includes(s) ? { k: 'done', badge: '✓ Done' } : status(t.id, s, 'full') }));
       const o2 = o.find(x => x.t === t); if (L.length && !o2) o.push({ c, t, L, due: g.due, left: L.filter(x => x.st.k !== 'done').length });
@@ -82,7 +82,7 @@
     if (!P.length) return `<div class="wkok">✓ This week: ${t2(A[A.length - 1])} done</div>`;
     const H = P.map(g => {
       const due = /^\d{4}-\d\d-\d\d$/.test(g.due || '') ? `<span class="wdue">Due ${+g.due.slice(8)}/${+g.due.slice(5, 7)}</span>` : '';
-      return `<section class="wk" aria-label="This week"><div class="wcv ${g.w ? 'b18' : 'b' + g.t.book}" aria-hidden="true">${g.w ? (g.w.wk ? `<small>Week</small><b>${g.w.wk}</b>` : `<small>Task</small><b>${g.w.only + 1}</b>`) : `<small>Cam</small><b>${g.t.book}</b>`}</div>
+      return `<section class="wk" aria-label="This week"><div class="wcv ${g.w ? 'b18' : 'b' + g.t.book}" aria-hidden="true">${g.w ? (g.w.mock ? `<small>Mock</small><b>${g.w.mock}</b>` : g.w.wk ? `<small>Week</small><b>${g.w.wk}</b>` : `<small>Task</small><b>${g.w.only + 1}</b>`) : `<small>Cam</small><b>${g.t.book}</b>`}</div>
         <div class="wti"><span class="wtag">This week</span>${due}${isTester() ? `<span class="wdue">${MT.esc(g.c)}</span>` : ''}<h2${g.w ? ' class="lg"' : ''}>${t2(g)}</h2></div>
         <div class="wbt">${g.L.map(({ s, st }) => `<a class="wb ${st.k}" href="${s === 'W' ? `writing.html?t=${g.t.id}${g.part ? '&k=' + g.part : ''}` : `test.html?t=${g.t.id}&s=${s}&m=full`}">${ic(s)}<span><b>${{ L: 'Listening', R: 'Reading', W: 'Writing' }[s]}</b><small>${g.part && st.k === 'new' ? `Task ${g.part}` : { new: 'Start', work: 'Continue', fix: st.badge.replace('🔁 ', ''), done: st.badge }[st.k]}</small></span></a>`).join('')}</div></section>`;
     }).join('');
@@ -105,8 +105,8 @@
   const inCls = list => { const m = MT.YA() && MT.YA().me(); return isTester() || (!!m && list.includes(String(m.cls || '').toUpperCase().replace(/[^A-Z0-9]/g, ''))); };
   /* ✍️ mục Writing (cô 31/12): mỗi bộ 1 bìa, bấm bìa nào chỉ hiện bài của bộ đó. Em chỉ thấy bộ của lớp mình */
   function mRow(w) {
-    const s = wst(w.id), on = MOCKW.open(w.mock) || s.k === 'done', dm = MOCKW.dm(w.mock), now = on && s.k !== 'done' && MOCKW.today(w.mock);
-    return `<div class="tt${now ? ' wkon' : ''}"><b>${MT.esc(w.name)}${now ? '<i class="wkt">Today</i>' : ''}</b><span class="hk">${on ? 'Task 1 + Task 2<br>60 minutes' : `In class${dm ? ' · ' + dm : ''}<br>60 minutes`}</span><div class="ex">${on ? `<a class="fu ${s.k}" href="writing.html?t=${w.id}">${{ new: 'Start test', work: 'Continue', done: s.badge }[s.k]}</a>` : '<span class="fu lock">Locked</span>'}</div>${markLinks(w.id)}</div>`;
+    const s = wst(w.id), on = MOCKW.open(w.mock) || s.k === 'done', dm = MOCKW.dm(w.mock), now = on && s.k !== 'done' && MOCKW.today(w.mock), wk = !now && isWk(w.id);
+    return `<div class="tt${now || wk ? ' wkon' : ''}"><b>${MT.esc(w.name)}${now ? '<i class="wkt">Today</i>' : wk ? '<i class="wkt">This week</i>' : ''}</b><span class="hk">${on ? 'Task 1 + Task 2<br>60 minutes' : `In class${dm ? ' · ' + dm : ''}<br>60 minutes`}</span><div class="ex">${on ? `<a class="fu ${s.k}" href="writing.html?t=${w.id}">${{ new: 'Start test', work: 'Continue', done: s.badge }[s.k]}</a>` : '<span class="fu lock">Locked</span>'}</div>${markLinks(w.id)}</div>`;
   }
   function drillRow() {
     const s = MT.get('ielts-drill-c5') || {}, n = Object.values(s.ph || {}).filter(x => x.lv).length;
