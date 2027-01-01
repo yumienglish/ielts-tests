@@ -381,3 +381,7 @@ body.lobby{background:#f4f3fb radial-gradient(#dcdaf0 1.1px,transparent 1.3px) 0
 .b15{--c:#bfe3df;--l:#eef8f6;--e:#92ccc5;--d:#1f5a54}.shelf.s7{grid-template-columns:repeat(7,1fr);gap:.9rem}.s7 .bkv{padding-left:1.05rem;padding-right:.3rem}
 .ltt{align-self:stretch;align-content:flex-start}.ltt .hk{flex:1 0 100%;margin-top:-.3rem}.ltt .ex{animation:none}
 @media (max-width:900px){.shelf.s7{grid-template-columns:repeat(3,1fr)}}
+
+/* Listen & Type (1/1/2027) */
+.dic{display:flex;align-items:center;gap:1rem;background:#dff0ea;color:#1f5a54;text-decoration:none;border-radius:16px;padding:.8rem 1.2rem;margin:0 0 1.1rem}.dic .ic{width:2rem;height:2rem;flex:none}.dic span{flex:1}.dic b{display:block;font-size:1.25rem}.dic small{font-size:1rem}.dic i{font-style:normal;font-weight:800;background:#1f5a54;color:#fff;border-radius:10px;padding:.55rem 1.1rem;white-space:nowrap}
+.dic:hover{filter:brightness(.97)}.dic:focus-visible{outline:2.5px solid #1f5a54;outline-offset:3px}

@@ -112,6 +112,13 @@
     const s = MT.get('ielts-drill-c5') || {}, n = Object.values(s.ph || {}).filter(x => x.lv).length;
     return `<div class="tt"><b>Core 5</b><span class="hk">Education · 24 phrases<br>10 min a day</span><div class="ex"><a class="fu ${n ? 'work' : 'new'}" href="drill.html?c=5">${n ? `Continue · ${n}/24` : 'Start'}</a></div></div>`;
   }
+  /* Listen & Type (cô 1/1/2027): đáp án điền từ Cam 16, 17, 19, 20. Mở thêm lớp = sửa cả CLASSES trong js/dict.js; lớp đó phải làm xong 4 cuốn rồi */
+  const DICT_CLASSES = ['IE701'], DICT_SETS = [20, 20, 20, 20, 20, 20, 20, 20, 21, 21, 21, 21, 21, 21, 20, 20];
+  function dictRow() {
+    if (!inCls(DICT_CLASSES)) return '';
+    const c = (MT.get('ielts-dict-1') || {}).c || {}, n = DICT_SETS.findIndex((z, i) => (c[i + 1] || 0) < z) + 1;
+    return `<a class="dic" href="dictation.html">${ic('L')}<span><b>Listen & Type</b><small>${n ? `Set ${n} of ${DICT_SETS.length}${c[n] ? ` · ${c[n]}/${DICT_SETS[n - 1]} words` : ' · 10 minutes'}` : 'All sets done'}</small></span><i>${!n ? 'Review' : n > 1 || c[n] ? 'Continue' : 'Start'}</i></a>`;
+  }
   function wShelf() {
     const G = assigned().filter(g => g.w).map(g => g.w), see = (A, C) => { const all = inCls(C || []); return (A || []).filter(w => all || G.includes(w)); };
     const hw = see(window.WRITING_HW, window.WRITING_HW_CLASSES), star = k => { const A = hw.filter(w => w.only === k); return A.filter(w => w.star).concat(A.filter(w => !w.star)); };
@@ -159,7 +166,7 @@
     const cat = visCat();
     if (!cat.length) return '<p class="empty">No tests yet.</p>';
     const books = [...new Set(cat.map(t => t.book))].sort((a, b) => b - a);
-    return `<div class="tool">${SEG()}</div><div class="shelf${books.length === 7 ? ' s7' : ''}">${books.map(b => bookCard(b, cat.filter(t => t.book === b).sort((x, y) => x.test - y.test))).join('')}</div>`;
+    return `<div class="tool">${SEG()}</div>${dictRow()}<div class="shelf${books.length === 7 ? ' s7' : ''}">${books.map(b => bookCard(b, cat.filter(t => t.book === b).sort((x, y) => x.test - y.test))).join('')}</div>`;
   }
   function hero() {
     const H = MT.get(MT.HIST) || [], cat = visCat();

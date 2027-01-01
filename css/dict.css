@@ -1,0 +1,23 @@
+/* Listen & Type (cô 1/1/2027) – dùng chung drill.css */
+body{background:#f4f3fb}#app{max-width:760px}
+.dh{padding:1rem 1rem 1.6rem}.dh .top a{color:var(--acc)}
+.dh h1{margin:1rem 0 .2rem;font-size:1.9rem}.dh .sub{margin:0 0 1.2rem;color:var(--soft);font-size:1.05rem}
+.dh h3{margin:1.5rem 0 .6rem;font-size:1.05rem}
+.sets{display:grid;grid-template-columns:repeat(4,1fr);gap:.6rem}
+.set{border:0;border-radius:16px;background:#fff;box-shadow:0 2px 10px #26314f12;padding:.8rem .4rem;font-weight:800;font-size:1.25rem;line-height:1.25}
+.set small{display:block;font-size:.85rem;font-weight:600;color:var(--soft)}
+.set.now{box-shadow:0 0 0 3px var(--acc)}.set.done{background:#dff3e8}.set.done small{color:#0b6f49}.set.work{background:#fff2d3}
+.errs{display:flex;flex-wrap:wrap;gap:.5rem;margin:.2rem 0 0}.errs span{background:#fff;border-radius:12px;padding:.45rem .8rem;font-weight:600}.errs b{color:var(--no);margin-left:.35rem}
+.qh{color:var(--soft);font-weight:700;margin:.2rem 0 .5rem;display:flex;justify-content:space-between;gap:1rem}.qh i{font-style:normal;color:#9a6a00;background:#fff2d3;border-radius:8px;padding:0 .55rem}
+.cue{font-size:1.4rem;line-height:1.75;font-weight:600;background:#fff;border-radius:18px;padding:1rem 1.2rem;margin:0 0 1.1rem;box-shadow:0 2px 10px #26314f12}
+.cue input.in{width:11.5rem;font-size:1.4rem;line-height:1.3;text-align:center}
+.pl{display:flex;align-items:center;justify-content:center;gap:.6rem;margin:0 auto 1rem;border:0;border-radius:99px;background:#e3e6fb;color:#3a49ad;font-weight:800;padding:.75rem 1.6rem;font-size:1.1rem}
+.pl svg{width:1.3em;height:1.3em;fill:currentColor}.pl.on{background:var(--acc);color:#fff}
+.tip{text-align:center;font-weight:800;font-size:1.15rem;color:#9a5a00;min-height:1.6em;margin:0 0 .5rem}
+.ans{text-align:center;font-size:2.1rem;font-weight:800;letter-spacing:.02em;margin:.2rem 0 .1rem}.ans b{color:#fff;background:var(--no);border-radius:6px;padding:0 .08em}
+.you{text-align:center;color:var(--soft);margin:0 0 .9rem;font-size:1.05rem}
+.card input.big{margin-bottom:1rem;text-align:center}.say{font-size:1.15rem;line-height:1.6;margin:0 0 1rem;color:#3b466b}.say b{color:#0b6f49;background:#dff3e8;border-radius:6px;padding:0 .25em}
+.idk{display:block;margin:0 auto;border:0;background:none;color:var(--soft);text-decoration:underline;font-weight:600;padding:.5rem}
+.lst .r{display:flex;justify-content:space-between;gap:1rem;align-items:baseline}.lst .r i{font-style:normal;color:var(--no)}.lst .p{border:0;background:#e3e6fb;color:#3a49ad;border-radius:9px;font-weight:800;padding:.15rem .6rem;margin-right:.6rem}
+@media (max-width:480px){.cue,.cue input.in{font-size:1.2rem}.cue input.in{width:9.5rem}.ans{font-size:1.7rem}.sets{grid-template-columns:repeat(4,1fr);gap:.45rem}.set{font-size:1.1rem}}
+@media (prefers-reduced-motion:reduce){.shake{animation:none}}
