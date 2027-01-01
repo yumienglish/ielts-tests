@@ -2,6 +2,7 @@
 // Firebase pet-unit8, ngăn live/ có khóa: chỉ máy cô đã được cấp quyền mới đọc được (kiểm: _src/live-rules-test.py).
 //   live/s/<uid>/<sid>   tình trạng (đổi là gửi, tối thiểu 1,2 giây/lần; đứng yên 12 giây/lần)
 //   live/d/<uid>/<sid>   log = nhật ký thao tác · mir = màn hình (CHỈ gửi khi cô đang mở xem em này)
+//   live/d/<uid>/<sid>-nop/<giờ nộp>   bài Writing vừa nộp (cô 1/1/2027): máy cô lấy về chấm rồi xóa (.claude/scripts/live_zalo.py); live/s/…/nop = đang có bài chờ lấy
 //   live/m/<uid>/<sid>   view = cô đang xem (cô 29/12: không nhắc qua web)
 // Mọi lỗi mạng đều bỏ qua: không bao giờ được ảnh hưởng tới bài làm.
 window.LIVE = (function () {
@@ -14,7 +15,8 @@ window.LIVE = (function () {
     await auth.authStateReady(); const user = auth.currentUser || (await u.signInAnonymously(auth)).user;
     return { D: d, db: d.getDatabase(app), uid: user.uid };
   }
-  let o, D, db, uid, sid, off = 0, state = 0; // state: 0 chưa nối · 1 đang nối · 2 đã nối
+  let con = null; const link = () => con || (con = connect().catch(e => { con = null; throw e; })); // nối 1 lần, dùng chung
+  let o, D, db, uid, sid, busy = 0, off = 0, state = 0; // state: 0 chưa nối · 1 đang nối · 2 đã nối
   const R = p => D.ref(db, p), now = () => Date.now() + off, quiet = p => { if (p && p.catch) p.catch(() => {}); };
   const put = (p, v) => quiet(D.set(R(p), v)), S = () => `live/s/${uid}/${sid}`, L = () => `live/d/${uid}/${sid}`, M = () => `live/m/${uid}/${sid}`;
 
@@ -28,7 +30,7 @@ window.LIVE = (function () {
       if (!on && gone) return;
       if (on && gone) { gone = 0; D.goOnline(db); fresh(x); }
       diff(x); push(x, !on);
-      if (!on) { gone = 1; stopMirror(); setTimeout(() => { if (gone) D.goOffline(db); }, 4000); }
+      if (!on) { gone = 1; stopMirror(); setTimeout(() => { if (gone && !busy) D.goOffline(db); }, 4000); }
     } catch (_) {}
   }
   function push(x, force) {
@@ -43,7 +45,7 @@ window.LIVE = (function () {
     if ((o.me() || {}).user === 'kittest') return; // các bài thử tự động khác: không lên bảng của cô
     state = 1;
     try {
-      ({ D, db, uid } = await connect()); sid = `${o.id}-${o.s}-${o.m}`;
+      ({ D, db, uid } = await link()); sid = `${o.id}-${o.s}-${o.m}`; D.goOnline(db);
       D.onValue(R('.info/serverTimeOffset'), s => { off = s.val() || 0; });
       D.onValue(R('.info/connected'), s => { if (s.val()) { quiet(D.onDisconnect(R(S() + '/off')).set(D.serverTimestamp())); sentAt = 0; } });
       state = 2; fresh(x); listen(); setTimeout(tick, 50);
@@ -142,5 +144,17 @@ window.LIVE = (function () {
     if (o || new URLSearchParams(location.search).has('nolive')) return; o = opt;
     setInterval(tick, 1000); document.addEventListener('visibilitychange', () => setTimeout(tick, 60));
   }
-  return { start, connect, CUT };
+  /* ---- bài Writing vừa nộp → máy cô. Trả true khi kho đã nhận; hỏng thì writing.js gửi lại lúc mở trang */
+  async function nop(d) {
+    const m = (o && o.me()) || {}; if (!o || !m.user || m.user === 'kittest') return false;
+    busy++;
+    try {
+      const c = await link(), k = `${o.id}-${o.s}-${o.m}`, who = { n: String(m.name || 'Học sinh').slice(0, 40), c: String(m.cls || '').slice(0, 20), id: o.id, s: o.s, m: o.m, tt: String(o.title || '').slice(0, 80) };
+      c.D.goOnline(c.db);
+      await c.D.set(c.D.ref(c.db, `live/d/${c.uid}/${k}-nop/${d.at}`), { ...d, ...who, u: String(m.user).toLowerCase() });
+      await c.D.update(c.D.ref(c.db, `live/s/${c.uid}/${k}`), { ...who, ph: 'done', nop: d.at, at: c.D.serverTimestamp() });
+      return true;
+    } finally { busy--; if (!busy && (gone || state === 0) && con) con.then(c => setTimeout(() => { if (!busy && (gone || state === 0)) c.D.goOffline(c.db); }, 1500)); }
+  }
+  return { start, connect, nop, CUT };
 })();

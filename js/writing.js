@@ -167,7 +167,13 @@
       [['Chưa, viết tiếp', 'ghost', null], ['Nộp bài', 'green', doSubmit]]);
   };
   function doSubmit() {
-    S.t[S.cur] = ta.value; S.phase = 'done'; S.at = Date.now(); save(); COACH.bar(false); if (T.x) show(S.cur); render(); send();
+    S.t[S.cur] = ta.value; S.phase = 'done'; S.at = Date.now(); save(); COACH.bar(false); if (T.x) show(S.cur); render(); send(); sendLive();
+  }
+  /* bài vừa nộp → máy cô để chấm ngay (cô 1/1/2027, js/live.js). Chạy riêng với mail; hỏng thì lần mở trang sau gửi lại. Bài nộp trước ngày này không gửi */
+  function sendLive() {
+    if (S.phase !== 'done' || !S.at || S.at < 1798768800000 || S.lvn === S.at || P.has('nosend') || !window.LIVE || !LIVE.nop) return;
+    const at = S.at, c = t => String(t || '').slice(0, 12000);
+    LIVE.nop({ at, t1: c(S.t[0]), t2: c(S.t[1]), tk: need().map(i => i + 1).join(','), el: S.el, lv: S.leaves || 0, md: S.md || '', redo: S.redo || 0, title: payload().title }).then(r => { if (r && S.at === at) { S.lvn = at; save(); } }).catch(() => {});
   }
   /* ---------- do it again (cô 27/12): giữ bài cũ để sửa, hoặc viết lại từ đầu; bài đã nộp được cất trong S.past */
   function again() {
@@ -250,5 +256,5 @@
   }
   let lastAct = Date.now(); ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchmove', 'scroll'].forEach(k => document.addEventListener(k, () => { lastAct = Date.now(); }, { capture: true, passive: true }));
   boot().then(() => { if (window.LIVE && !$('.wlock')) LIVE.start({ id: T.id, s: 'W', m: 'full', title: T.title, me: () => MT.YA() && MT.YA().me(), // cô theo dõi trực tiếp (cô 29/12)
-    get: () => ({ el: S.md ? S.el : 0, ph: S.phase, md: S.md, cur: S.cur + 1, nd: S.nd, act: lastAct, aw: away, lv: S.leaves, la: S.el - quiet, w: [words(S.t[0]), words(S.t[1])].join('/') }) }); });
+    get: () => ({ el: S.md ? S.el : 0, ph: S.phase, md: S.md, cur: S.cur + 1, nd: S.nd, act: lastAct, aw: away, lv: S.leaves, la: S.el - quiet, w: [words(S.t[0]), words(S.t[1])].join('/') }) }); sendLive(); });
 })();

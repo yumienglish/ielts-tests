@@ -58,6 +58,7 @@ body.wr.one .warea{padding-top:.2rem}
 .wseg button{flex:1;border:0;border-radius:10px;background:#eef1ff;color:var(--accink);font-weight:700;padding:.5rem .6rem}.wseg button.on{background:#335d3a;color:#fff}
 body.marked .ww textarea,body.marked .wfoot,body.marked .wdone{display:none}
 .wmk{flex:1;min-height:0;overflow:auto;padding:1rem 1.2rem 1.6rem;line-height:1.6;outline:none}
+.mcho{margin:0 0 .8rem;padding:.55rem .8rem;border-radius:10px;background:#fff1cc;color:#6b4a00;font-weight:700}
 .mtop{display:flex;gap:1rem;align-items:stretch}
 .mall{flex:0 0 7.2rem;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#335d3a;color:#fff;border-radius:14px;line-height:1.1}.mall small{font-size:1rem;font-weight:700}.mall b{font-size:3.2rem}
 .mband{flex:1;min-width:0;border-collapse:collapse}.mband th,.mband td{border-bottom:1px solid var(--line2);padding:.4rem .5rem;vertical-align:middle}.mband tr:last-child th,.mband tr:last-child td{border-bottom:0}
