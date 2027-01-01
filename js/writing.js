@@ -121,7 +121,12 @@
     if (words(S.t[S.cur]) >= MIN[S.cur]) nudge('wmin', { n: MIN[S.cur] }, true);
     clearTimeout(tSave); tSave = setTimeout(save, 400);
   });
-  ta.addEventListener('paste', e => { e.preventDefault(); toast('Please type your answer yourself – pasting is turned off.'); });
+  /* dán (cô 1/1/2027: "mở"): chỉ nhận chữ của chính em = bài đã nộp của đề này, chữ đang viết, chữ vừa cắt / chép trong ô. Chữ nơi khác vẫn chặn, kể cả kéo thả */
+  const flat = s => String(s || '').replace(/\s+/g, ' ').trim(), cuts = [];
+  const mine = s => { const c = flat(s); return !!c && (S.past || []).flatMap(p => p.t).concat(S.t, ta.value, cuts).some(x => flat(x).includes(c)); };
+  ['cut', 'copy'].forEach(k => ta.addEventListener(k, () => cuts.push(ta.value.slice(ta.selectionStart, ta.selectionEnd))));
+  [['paste', 'clipboardData'], ['drop', 'dataTransfer']].forEach(([k, d]) => ta.addEventListener(k, e => { if (e[d] && mine(e[d].getData('text/plain'))) return; e.preventDefault(); toast('You can paste only your own words from this test. Please type the rest yourself.'); }));
+  document.addEventListener('click', async e => { const b = e.target.closest('.wcopy'); if (!b) return; const [k, i] = b.dataset.c.split(','); try { await navigator.clipboard.writeText(S.past[k].t[i]); b.textContent = 'Copied ✓'; } catch (_) { b.textContent = 'Select the text to copy'; } });
 
   /* ---------- timer: có cô hỗ trợ / bài về nhà = chỉ nhắc. Thi thật (S.st, cô 1/1/2027) = đồng hồ thật từ lúc bấm Bắt đầu, đóng trang vẫn chạy, hết giờ tự nộp */
   const strict = () => !!S.st && S.phase === 'work' && LIMIT !== Infinity;
@@ -162,7 +167,7 @@
   function modal(html, btns) {
     const m = document.createElement('div'); m.className = 'modal';
     m.innerHTML = `<div class="mbox"><div class="mmsg">${html}</div><div class="mbtns">${btns.map((b, i) => `<button type="button" class="btn ${b[1]}" data-i="${i}">${b[0]}</button>`).join('')}</div></div>`;
-    m.onclick = e => { const b = e.target.closest('button'); if (!b) return; m.remove(); const f = btns[+b.dataset.i][2]; if (f) f(); };
+    m.onclick = e => { const b = e.target.closest('.mbtns button'); if (!b) return; m.remove(); const f = btns[+b.dataset.i][2]; if (f) f(); };
     document.body.appendChild(m);
   }
   function toast(t) {
@@ -205,7 +210,7 @@
   }
   function viewPast() {
     const n0 = (S.redo || 0) - S.past.length + 1;
-    modal(`<div class="wpast">${S.past.map((p, k) => `<h3>Answer ${n0 + k} · ${new Date(p.at).toLocaleDateString('en-GB')}</h3>${p.t.map((x, i) => !TK.includes(i) ? '' : `<h4>Task ${i + 1} (${words(x)} words)</h4><p>${esc(x.trim() || '–')}</p>`).join('')}`).reverse().join('')}</div>`, [['Close', 'green', null]]);
+    modal(`<div class="wpast">${S.past.map((p, k) => `<h3>Answer ${n0 + k} · ${new Date(p.at).toLocaleDateString('en-GB')}</h3>${p.t.map((x, i) => !TK.includes(i) ? '' : `<h4>Task ${i + 1} (${words(x)} words)${x.trim() ? `<button type="button" class="wcopy" data-c="${k},${i}">Copy</button>` : ''}</h4><p>${esc(x.trim() || '–')}</p>`).join('')}`).reverse().join('')}</div>`, [['Close', 'green', null]]);
   }
   function chunks(label, text) {
     const t = text.trim() || '(bỏ trống)', out = [];
