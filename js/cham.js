@@ -17,7 +17,7 @@ window.CHAM = (function () {
   function html(m) {
     return `${m.cho ? '<p class="mcho">Waiting for your approval · the student cannot see this yet</p>' : ''}<div class="mtop"><div class="mall"><small>Band</small><b>${MT.bandTxt(m.all)}</b></div>
       <table class="mband"><tbody>${m.band.map(b => `<tr><th>${esc(b[0])}<small>${esc(b[2])}</small></th><td>${b[1]}</td></tr>`).join('')}</tbody></table></div>
-      <h3>What you did well</h3><ul class="mgood">${m.good.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+      ${m.key ? `<section class="mkey"><h3>Most important</h3><p class="mkl">${bold(m.key.lead)}</p><ol>${m.key.items.map(k => `<li><b>${esc(k[0])}</b><span>${bold(k[1])}</span></li>`).join('')}</ol></section>` : ''}<h3>What you did well</h3><ul class="mgood">${m.good.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
       <h3>Your answer <small>${m.n} words</small></h3><div class="mans">${m.ans.map(p => `<p>${mk(p)}</p>`).join('')}</div>
       <h3>What to fix</h3><ol class="mfix">${m.fix.map(f => `<li><p><s>${esc(f[0])}</s>${f[1] ? ` → <b>${esc(f[1])}</b>` : ''}</p><p>${esc(f[2])}</p></li>`).join('')}</ol>
       <h3>Corrected version <small>${m.nb} words</small></h3><div class="mbet">${m.better.map(p => `<p>${bold(p)}</p>`).join('')}</div>
