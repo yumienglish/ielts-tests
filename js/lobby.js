@@ -76,17 +76,29 @@
   // cô 31/12: mỗi lớp chỉ nhắc 1 đề L + R và 1 bài Writing; xong bài đó thì bài sau mới hiện (không có dòng "Next")
   const wkNow = () => { const seen = {}; return assigned().filter(g => { const k = g.c + (g.w ? 'W' : 'T'); return g.left && !seen[k] && (seen[k] = 1); }).sort((a, b) => a.c < b.c ? -1 : a.c > b.c ? 1 : !!a.w - !!b.w); };
   const isWk = id => wkNow().some(g => g.t.id === id);
+  /* 🎤 Speaking mỗi tuần n đề (cô 1/1/2027): tuần tính từ thứ Sáu 1/1. Đề đã nộp trong tuần + các đề kế tiếp chưa nộp cho đủ n; tuần trước thiếu thì không dồn. Đủ n thì thôi nhắc. to = ngày cuối còn nhắc (lớp thi xong) */
+  const SPEAK_WEEK = { IE701: { n: 3, to: '2027-01-21' }, IE603: { n: 3 } };
+  function spWeek(c) {
+    const W = 6048e5, t0 = new Date(2027, 0, 1).getTime(), now = Date.now(), from = t0 + Math.floor((now - t0) / W) * W, cf = SPEAK_WEEK[c], end = new Date(from + 6 * 864e5);
+    if (cf.to && now >= new Date(cf.to + 'T00:00').getTime() + 864e5) return null;
+    const A = (window.SPEAKING || []).map(t => { const s = state(t.id, 'S', 'full'), d = !!s && s.phase === 'done'; return { t, d, at: d ? s.at || 0 : 0, k: d ? 'done' : s && s.startedAt ? 'work' : 'new' }; });
+    const old = A.filter(x => x.d && x.at >= from), L = old.concat(A.filter(x => !x.d).slice(0, Math.max(0, cf.n - old.length))).slice(0, Math.max(cf.n, 1)).sort((a, b) => a.t.n - b.t.n), left = L.filter(x => !x.d).length;
+    return L.length ? { c, L, left, due: `${end.getDate()}/${end.getMonth() + 1}` } : null;
+  }
+  const spCards = () => Object.keys(SPEAK_WEEK).filter(c => inCls([c])).map(spWeek).filter(x => x && x.left).map(x => `<section class="wk wsp" aria-label="This week, Speaking"><div class="wcv b20" aria-hidden="true"><small>Tests</small><b>${x.L.length}</b></div>
+        <div class="wti"><span class="wtag">This week</span><span class="wdue">Due ${x.due}</span>${isTester() ? `<span class="wdue">${MT.esc(x.c)}</span>` : ''}<h2 class="lg">Speaking · ${x.left} to do</h2></div>
+        <div class="wbt">${x.L.map(y => `<a class="wb ${y.k}" href="speaking.html?t=${y.t.id}">${ic('S')}<span><b>Test ${y.t.n}</b><small>${{ new: 'Start', work: 'Continue', done: '✓ Submitted' }[y.k]}</small></span></a>`).join('')}</div></section>`);
   function weekCard() {
     const A = assigned(), P = wkNow(), t2 = g => g.w ? `${g.w.wk ? 'Writing ' : ''}${MT.esc(g.w.name)} · ${MT.esc(g.w.kind)}` : `Cam ${g.t.book} Test ${g.t.test}`;
-    if (!A.length) return '';
-    if (!P.length) return `<div class="wkok">✓ This week: ${t2(A[A.length - 1])} done</div>`;
+    const SP = spCards();
+    if (!P.length && !SP.length) return A.length ? `<div class="wkok">✓ This week: ${t2(A[A.length - 1])} done</div>` : '';
     const H = P.map(g => {
       const due = /^\d{4}-\d\d-\d\d$/.test(g.due || '') ? `<span class="wdue">Due ${+g.due.slice(8)}/${+g.due.slice(5, 7)}</span>` : '';
       return `<section class="wk" aria-label="This week"><div class="wcv ${g.w ? 'b18' : 'b' + g.t.book}" aria-hidden="true">${g.w ? (g.w.mock ? `<small>Mock</small><b>${g.w.mock}</b>` : g.w.wk ? `<small>Week</small><b>${g.w.wk}</b>` : `<small>Task</small><b>${g.w.only + 1}</b>`) : `<small>Cam</small><b>${g.t.book}</b>`}</div>
         <div class="wti"><span class="wtag">This week</span>${due}${isTester() ? `<span class="wdue">${MT.esc(g.c)}</span>` : ''}<h2${g.w ? ' class="lg"' : ''}>${t2(g)}</h2></div>
         <div class="wbt">${g.L.map(({ s, st }) => `<a class="wb ${st.k}" href="${s === 'W' ? `writing.html?t=${g.t.id}${g.part ? '&k=' + g.part : ''}` : `test.html?t=${g.t.id}&s=${s}&m=full`}">${ic(s)}<span><b>${{ L: 'Listening', R: 'Reading', W: 'Writing' }[s]}</b><small>${g.part && st.k === 'new' ? `Task ${g.part}` : { new: 'Start', work: 'Continue', fix: st.badge.replace('🔁 ', ''), done: st.badge }[st.k]}</small></span></a>`).join('')}</div></section>`;
-    }).join('');
-    return P.length > 1 ? `<div class="wk2">${H}</div>` : H;
+    }).concat(SP);
+    return H.length > 1 ? `<div class="wk2">${H.join('')}</div>` : H[0];
   }
   /* ✅ bài cô đã chấm (cô 31/12, js/cham.js): dải ngay dưới thẻ This week tới khi em mở xem; ô bài luôn có nút xem lại */
   const wName = id => { const w = (window.WRITING || []).concat(window.WRITING_HW || [], window.WRITING_WK || [], window.WRITING_MOCK || []).find(x => x.id === id); return w ? (w.wk ? 'Writing ' : '') + (w.name || w.title) : 'Writing'; };
