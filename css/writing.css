@@ -77,4 +77,4 @@ body.mock .eh{background:#c8321f}body.mock .eh h1,body.mock .eh .logo{color:#fff
 .premock .warea{visibility:hidden}
 .wlock{grid-column:1/-1;max-width:26rem;margin:3rem auto;text-align:center;font-size:1.15rem}.wlock b{font-size:1.8rem}
 /* lời dặn chính của cô (cô 1/1/2027): ngay dưới điểm, trường key trong tệp chấm */
-.mkey{background:#fff4d6;border-radius:12px;padding:.9rem 1.1rem;margin:1.1rem 0}.mkey h3{margin:0 0 .35rem;color:#7a4b00}.mkey .mkl{margin:0 0 .6rem;line-height:1.55}.mkey ol{margin:0;padding-left:1.3rem}.mkey li{margin:.55rem 0;line-height:1.55}.mkey li>b{display:block}.mkey li>span{display:block}
+.mkey{background:#fff4d6;border-radius:12px;padding:.9rem 1.1rem;margin:1.1rem 0}.mkey h3{margin:0 0 .35rem;color:#7a4b00}.mkey .mkl{margin:0 0 .6rem;line-height:1.55}.mkey ol,.mkey ul{margin:0;padding-left:1.3rem}.mkey li b{display:inline}.mkey li{margin:.55rem 0;line-height:1.55}.mkey ol li>b{display:block}.mkey li>span{display:block}
