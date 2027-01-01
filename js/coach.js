@@ -77,13 +77,18 @@ window.COACH = (function () {
   }
   function tip(html, kind, o) { queue = []; put(html, kind, o); }
   function tour(list) { queue = list.map(x => [x[0], x[1], x[2], 9000]); const n = queue.shift(); if (n) put(...n); } // lời chào: hiện lần lượt từng dòng
-  function choose() { // full test: chọn trước khi đồng hồ chạy
+  const RULE = { R: ['Đồng hồ 60 phút chạy ngay khi bấm Bắt đầu.', '60 phút'], W: ['Đồng hồ chạy ngay khi bấm Bắt đầu.', 'giờ'], L: ['Audio chỉ phát 1 lần, không dừng, không tua. Nghe xong có 2 phút kiểm tra.', 'giờ'] };
+  function choose(sk) { // full test: chọn trước khi đồng hồ chạy. Thi thật (cô 1/1/2027): không dừng được, hết giờ tự nộp → hỏi lại 1 lần
     return new Promise(res => {
       const m = document.createElement('div'); m.className = 'modal cmode';
       m.innerHTML = `<div class="mbox" role="dialog" aria-modal="true"><h3>Hôm nay em muốn làm kiểu nào?</h3><div class="cm">
         <button type="button" data-m="coach"><i>👩‍🏫</i><b>Làm có cô hỗ trợ kế bên</b><span>Cô nhắc vui khi em kẹt, rời trang hay quên giờ. Hợp để luyện.</span></button>
-        <button type="button" data-m="real"><i>🤫</i><b>Thi thật, tự làm</b><span>Không ai nhắc, tự canh giờ. Hợp để đo band thật.</span></button></div><p class="cmn">👩‍🏫 Cô có thể vào xem lúc em đang làm.</p></div>`;
-      m.onclick = e => { const b = e.target.closest('[data-m]'); if (b) { m.remove(); res(b.dataset.m); } };
+        <button type="button" data-m="real"><i>🤫</i><b>Thi thật, tự làm</b><span>Không dừng được, hết giờ web tự nộp. Hợp để đo band thật.</span></button></div><p class="cmn">👩‍🏫 Cô có thể vào xem lúc em đang làm.</p></div>`;
+      const box = m.firstElementChild, home = box.innerHTML;
+      m.onclick = e => { const b = e.target.closest('[data-m],[data-z]'); if (!b) return;
+        if (b.dataset.z === 'back') { box.innerHTML = home; return; }
+        if (b.dataset.m === 'real') { box.innerHTML = `<h3>🤫 Thi thật</h3><ul class="cmr"><li>${(RULE[sk] || RULE.R)[0]}</li><li>Không dừng được. Thoát trang thì giờ vẫn chạy.</li><li>Hết giờ, web tự nộp bài.</li></ul><div class="mbtns"><button class="btn ghost" type="button" data-z="back">Quay lại</button><button class="btn" type="button" data-z="go" disabled>Bắt đầu</button></div>`; const g = box.querySelector('[data-z="go"]'); setTimeout(() => { g.disabled = false; }, 700); return; } // bấm đúp không lỡ tay bắt đầu
+        m.remove(); res(b.dataset.z ? 'real' : 'coach'); };
       document.body.appendChild(m); m.querySelector('button').focus();
     });
   }

@@ -2,7 +2,7 @@
 // test.html?t=c20t1&s=L|R&m=full|p1..p4
 // Flow: work → Submit (try 1: result box with ✅/❌ only, no answers) → 🔁 Fix wrong answers (only wrong ones open) → Submit again
 //       → answers + "Explain ▸" (evidence + paraphrase pairs in passage / transcript), "What's the trap? 💡", "▶ Listen".
-// Timing is relaxed (cô): audio can pause, the clock counts up and only warns.
+// Timing: practice + coach mode = relaxed (audio can pause, the clock only warns). "Thi thật" (S.st, cô 1/1/2027) = real exam: see LUẬT THI THẬT.
 (function () {
   'use strict';
   const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
@@ -333,6 +333,7 @@
       return `<tr class="${R.ok[n] ? 'ok' : 'no'}"><td>${n}</td><td>${r1}</td>${both ? `<td>${r2}</td>` : ''}${done ? `<td>${keyOf(n)}</td>` : ''}</tr>`; }).join('');
     const h = `<div class="res">${R.band != null ? `<p class="rb">Band Score: ${MT.bandTxt(R.band)}</p>` : ''}<p class="rs">${R.score}/${R.total}</p><p class="rt">🕓 ${hms(S.r1.el + (both ? S.r2.el : 0))}</p>` +
       (both ? `<p class="note">Try 1: ${S.r1.score}/${S.r1.total}${S.r1.band != null ? ' · Band ' + MT.bandTxt(S.r1.band) : ''}</p>` : '') +
+      (S.r1.auto && !both ? '<p class="note"><b>⏰ Time is up.</b> Your test was submitted automatically.</p>' : '') +
       (!done ? `<p class="note">The answers are hidden for now. Fix your wrong answers once — then you will see the answers and explanations.</p>` : '') +
       watchStudent() + `<table class="rt"><tr><th>#</th><th>${both ? 'Try 1' : 'Your Answer'}</th>${both ? '<th>Try 2</th>' : ''}${done ? '<th>Correct Answer</th>' : ''}</tr>${rows}</table>` +
       `<div class="mbtns" style="justify-content:center">${S.phase === 'r1' ? '<button class="btn orange" type="button" id="goFix" data-close>🔁 Fix wrong answers</button>' : '<button class="btn" type="button" data-close>See explanations</button>'}</div></div>`;
@@ -341,8 +342,25 @@
   function fixedCount() { return QS.filter(n => !S.r1.ok[n] && ansOf(S.ans, n) !== ansOf(S.r1.ans, n)).length; }
 
   /* ============ TIMER */
+  /* LUẬT THI THẬT (cô 1/1/2027): S.st = 1 khi em chọn "Thi thật" hoặc làm mock trên lớp, chỉ lần 1. Bài làm dở từ trước ngày này không có S.st = luật cũ.
+     Giờ tính theo đồng hồ thật từ S.startedAt, đóng trang vẫn chạy. Reading: hết 60 phút tự nộp. Listening: audio không dừng / tua được,
+     thoát ra vào lại thì nghe tiếp ở chỗ audio đáng lẽ đang chạy; hết audio (S.auEnd) còn CHECK giây để kiểm tra rồi tự nộp. */
+  const CHECK = 120, strict = () => !!S && !!S.st && S.phase === 'work';
+  const strictLeft = () => !strict() || !S.startedAt ? null : SK === 'R' ? LIMIT - (Date.now() - S.startedAt) / 1000 : S.auEnd ? CHECK - (Date.now() - S.auEnd) / 1000 : null;
+  let tk5 = 0, mute = 0;
+  function strictTick() {
+    if (!S.startedAt) return;
+    const end = SK === 'R' ? S.startedAt + LIMIT * 1000 : S.auEnd ? S.auEnd + CHECK * 1000 : Infinity;
+    S.el = Math.max(0, Math.floor((Math.min(Date.now(), end) - S.startedAt) / 1000)); if (!document.hidden) watchTick(); if (++tk5 % 5 === 0) save();
+    if (SK === 'L' && S.started && !S.auEnd) { mute = au.paused && !au.ended && !catching && !askBox && !document.hidden && (au.readyState >= 1 || au.error) ? mute + 1 : 0; if (mute >= 3) { mute = 0; catchUp(); } } // audio nằm im mà không ai bấm dừng
+    const left = strictLeft(); if (left == null) return;
+    if (SK === 'R' && left <= 300 && !S.w5) { S.w5 = 1; if (left > 5) toast('⏰ 5 minutes left. The test will be submitted automatically.', 6000); }
+    if (left <= 0) { $$('.modal').forEach(m => m.remove()); S.auto = 1; onSubmit(true); }
+  }
+  window.addEventListener('beforeunload', e => { if (strict() && S.startedAt) { save(); e.preventDefault(); e.returnValue = ''; } });
   function tick() {
     if (!S || choosing) return;
+    if (strict()) { strictTick(); showTime(); return; }
     const vis = !document.hidden;
     if (vis && S.phase === 'work' && (SK === 'R' || S.started || MODE !== 'full' || (au && !au.paused))) { S.el++; if (!S.startedAt) S.startedAt = Date.now(); if (S.el % 5 === 0) save(); watchTick(); }
     if (vis && S.phase === 'retry') { S.el2++; if (S.el2 % 5 === 0) save(); }
@@ -352,6 +370,8 @@
     const t = $('#timer');
     const s = S.phase === 'retry' ? S.el2 : S.phase === 'work' ? S.el : S.r1.el + (S.r2 ? S.r2.el : 0);
     t.textContent = (S.phase === 'retry' ? '✏️ ' : '🕓 ') + hms(s);
+    document.body.classList.toggle('strict', strict()); // ẩn "Practice this section only": mở ra là thấy đáp án phần đang thi
+    if (strict()) { const l = strictLeft(); if (SK === 'L' && l != null) t.textContent = `⏳ ${MT.fmt(Math.ceil(l))} to check`; else if (SK === 'R') t.textContent += ' / ' + hms(LIMIT); t.classList.toggle('late', l != null && l <= 300); return; }
     const late = S.phase === 'work' && LIMIT && S.el > LIMIT; t.classList.toggle('late', !!late);
     if (S.phase === 'work' && LIMIT) {
       if (S.el === LIMIT - 300) toast('⏰ 5 minutes left');
@@ -362,7 +382,7 @@
   let away = false, awayAt = 0;
   const tracking = () => S && (S.phase === 'work' || S.phase === 'retry');
   function goAway() { if (away || !tracking()) return; away = true; awayAt = Date.now(); if (S.phase === 'retry') S.leaves2++; else S.leaves++; save(); }
-  document.addEventListener('visibilitychange', () => { if (document.hidden) goAway(); else comeBack(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) goAway(); else comeBack(); if (!document.hidden && strict() && au && au.paused) catchUp(); });
   window.addEventListener('blur', goAway); window.addEventListener('focus', comeBack);
   function comeBack() { if (!away || document.hidden) return; away = false; lastAct = Date.now(); if (Date.now() - awayAt >= 5000) nudge('away'); }
 
@@ -444,9 +464,10 @@
   async function pickMode() { // full test mới mở: chọn chế độ rồi đồng hồ mới chạy. Bài làm dở từ trước khi có chức năng này = không nhắc
     if (!FULL || S.phase !== 'work' || S.md) return; if (MT.tester()) { S.md = 'real'; return; }
     if (S.el > 5 || S.started) { S.md = 'real'; save(); return; }
-    if (MOCKL.is(ID)) { choosing = true; await modal(`<b>Mock Test · ${MT.skillName(SK)}</b><br>${SK === 'L' ? 'The audio plays once. Do not pause it.' : '60 minutes. The clock starts when you press Start.'}`, '', 'Start'); choosing = false; S.md = 'real'; lastAct = Date.now(); save(); return; } // thi thử trên lớp: không nhắc bài
-    choosing = true; S.md = await COACH.choose(); choosing = false; lastAct = Date.now(); save(); COACH.bar(coaching());
+    if (MOCKL.is(ID)) { choosing = true; await modal(`<b>Mock Test · ${MT.skillName(SK)}</b><br>${SK === 'L' ? 'The audio plays once. You cannot pause it. After the audio, you have 2 minutes to check.' : '60 minutes. The clock starts when you press Start. You cannot stop it.'}<br>When the time is up, your test is submitted automatically.`, '', 'Start'); choosing = false; S.md = 'real'; goStrict(); return; } // thi thử trên lớp: không nhắc bài
+    choosing = true; S.md = await COACH.choose(SK); choosing = false; if (S.md === 'real') goStrict(); else { lastAct = Date.now(); save(); } COACH.bar(coaching());
   }
+  function goStrict() { S.st = 1; lastAct = Date.now(); if (SK === 'R') S.startedAt = Date.now(); save(); showTime(); renderPlayer(); } // Listening: giờ chạy khi em bấm ▶
   function watchHello() {
     if (S.phase !== 'work' || S.hi || S.el > 5 || MT.tester()) return; S.hi = 1; save();
     const H = COACH.HI, on = coaching(); // từng dòng một, ở trên cùng
@@ -467,7 +488,7 @@
   }
   function nudgeLines() {
     const w = S.w || { nd: [] }, a = w.nd.filter(x => !x[3]), on = !FULL || S.md === 'coach';
-    return ['Chế độ: ' + (FULL ? COACH.MODES[S.md] || COACH.MODES.real : 'Luyện 1 phần (có nhắc)')].concat(on ? ['Lời nhắc: ' + (a.length ? a.map(x => `${COACH.NAMES[x[0]] || x[0]} (phút ${Math.floor(x[1] / 60)})`).join(', ') : 'không có') + (w.off ? ' · em đã tắt nhắc' : '')] : [], S.cf ? [`Bấm Ctrl + F để tìm chữ: ${S.cf} lần (web đã chặn)`] : []);
+    return ['Chế độ: ' + (FULL ? (COACH.MODES[S.md] || COACH.MODES.real) + (S.st ? ' · không dừng được' + (S.r1 && S.r1.auto ? ', HẾT GIỜ web tự nộp' : ', em tự nộp') : '') : 'Luyện 1 phần (có nhắc)')].concat(on ? ['Lời nhắc: ' + (a.length ? a.map(x => `${COACH.NAMES[x[0]] || x[0]} (phút ${Math.floor(x[1] / 60)})`).join(', ') : 'không có') + (w.off ? ' · em đã tắt nhắc' : '')] : [], S.cf ? [`Bấm Ctrl + F để tìm chữ: ${S.cf} lần (web đã chặn)`] : []);
   }
   function watchTeacher() {
     const x = wSum(); if (!x) return [{ label: '📊 Quá trình làm bài', text: hlCum().concat(nudgeLines()).join('\n') }]; const w = x.w, L = [], mk = n => wOk(n) ? '✓' : '✗';
@@ -496,8 +517,9 @@
     if (S.phase === 'work') {
       const empty = QS.filter(n => !answered(n)).length;
       if (!sure && !await modal(`Em chắc chắn muốn nộp bài chưa?${empty ? `<small>Còn ${empty} câu chưa làm.</small>` : ''}${flags().length ? `<small>🚩 Còn ${flags().length} câu gắn cờ: ${flags().map(qLab).join(', ')}.</small>` : ''}<small>Sau khi nộp, em sẽ thấy câu đúng / sai (chưa có đáp án) và được sửa câu sai 1 lần.</small>`, 'Nộp', 'Làm tiếp')) return;
+      if (S.phase !== 'work') return; // hết giờ, web đã tự nộp trong lúc hộp này đang mở
       if (au) au.pause();
-      S.r1 = Object.assign(grade(S.ans), { el: S.el, leaves: S.leaves, startedAt: S.startedAt, fl: flags() });
+      S.r1 = Object.assign(grade(S.ans), { el: S.el, leaves: S.leaves, startedAt: S.startedAt, fl: flags(), auto: S.auto || 0 });
       S.phase = S.r1.score === S.r1.total ? 'done' : 'r1';
       addHist(); save(); rebuild(); send(); showResult();
     } else if (S.phase === 'retry') {
@@ -659,12 +681,16 @@
     au = new Audio(); au.preload = 'auto'; $('#player').hidden = false;
     const vol = parseFloat(localStorage.getItem('ielts-mt-vol-dev')); if (vol >= 0) { au.volume = vol; $('#vol').value = vol; }
     $('#vol').oninput = e => { au.volume = +e.target.value; localStorage.setItem('ielts-mt-vol-dev', au.volume); };
-    $('#pp').onclick = () => { if (MODE === 'full' && S.phase === 'work' && !S.started) { startListening(); return; } if (auPart < 0) loadPart(cur, 0, true); else au.paused ? au.play().catch(() => {}) : au.pause(); };
+    $('#pp').onclick = () => { if (strict() && S.started) return; if (MODE === 'full' && S.phase === 'work' && !S.started) { startListening(); return; } if (auPart < 0) loadPart(cur, 0, true); else au.paused ? au.play().catch(() => {}) : au.pause(); };
     $('#bk').onclick = () => { au.currentTime = Math.max(0, au.currentTime - 5); };
     $('#pr').oninput = e => { if (!freeAudio() || !au.duration) return; au.currentTime = (+e.target.value / 1000) * au.duration; stopAt = null; };
     ['play', 'pause', 'loadedmetadata'].forEach(ev => au.addEventListener(ev, renderPlayer));
     au.addEventListener('timeupdate', onTime); au.addEventListener('ended', onEnded);
-    if (MODE === 'full' && S.phase === 'work') { if (S.started) loadPart(S.au.i, S.au.t, false); }
+    au.addEventListener('pause', () => { if (strict() && S.started && !au.ended && !catching) setTimeout(() => { if (strict() && au.paused && !au.ended) catchUp(); }, 300); }); // tai nghe, cuộc gọi… làm dừng: tự chạy lại
+    if (navigator.mediaSession) ['pause', 'stop', 'seekto', 'seekbackward', 'seekforward', 'previoustrack', 'nexttrack'].forEach(a => { try { navigator.mediaSession.setActionHandler(a, d => { // phím media trên bàn phím / tai nghe
+      if (strict()) return; if (a === 'pause' || a === 'stop') au.pause(); else if (freeAudio()) { if (a === 'seekto') au.currentTime = d.seekTime; else if (a === 'seekbackward') au.currentTime = Math.max(0, au.currentTime - 5); else if (a === 'seekforward') au.currentTime += 5; } }); } catch (_) {} });
+    if (strict() && S.started) { auPart = S.au.i; if (!S.auEnd) catchUp(); renderPlayer(); }
+    else if (MODE === 'full' && S.phase === 'work') { if (S.started) loadPart(S.au.i, S.au.t, false); }
     else loadPart(cur, 0, false);
   }
   function loadPart(i, t, play) {
@@ -674,22 +700,46 @@
     if (au.readyState >= 1) go(); else au.addEventListener('loadedmetadata', go, { once: true });
     renderPlayer();
   }
+  let catching = false, askBox = null;
+  async function catchUp() { // thi thật: audio đi theo giờ thật. S.au = {i: Part, t: giây, at: lúc ghi}. Ngắt dưới 3 giây thì nghe tiếp ngay chỗ đó
+    if (catching || askBox || !strict() || !S.started || S.auEnd) return; catching = true;
+    let { i, t, at } = S.au, gap = at ? (Date.now() - at) / 1000 : 0; if (gap < 3) gap = 0;
+    const meta = () => au.readyState >= 1 ? Promise.resolve(true) : new Promise(r => { const t0 = setTimeout(() => r(false), 15000); au.addEventListener('loadedmetadata', () => { clearTimeout(t0); r(true); }, { once: true }); });
+    let ok = true, first = true;
+    for (;;) {
+      if (auPart !== i || !au.src || (first && au.error)) { auPart = i; stopAt = null; au.src = PARTS[i].audio + '?v=' + MT.V; } first = false;
+      const t1 = Date.now(); ok = await meta(); if (!strict()) { catching = false; return; } if (!ok) break;
+      if (gap) gap += (Date.now() - t1) / 1000; const d = au.duration || 0; if (t + gap < d - 0.3) { t += gap; break; }
+      gap -= Math.max(0, d - t); if (i >= PARTS.length - 1) { catching = false; S.au = { i, t: d, at: Date.now() }; S.auEnd = Date.now() - Math.max(0, gap) * 1000; save(); renderPlayer(); return; }
+      i++; t = 0;
+    }
+    if (ok) { if (Math.abs(au.currentTime - t) > 0.4) au.currentTime = t; S.au = { i, t, at: Date.now() }; save(); if (i !== cur && !document.hidden) { showPart(i, true); renderNav(); } }
+    let on = false; if (ok) try { await au.play(); on = true; } catch (_) {}
+    catching = false; if (!on && strict()) askPlay();
+  }
+  function askPlay() { // trình duyệt đòi em chạm 1 cái mới cho phát tiếng (vừa mở lại trang), hoặc mạng đang hỏng
+    if (askBox || document.hidden) return; askBox = document.createElement('div'); askBox.className = 'modal';
+    askBox.innerHTML = '<div class="mbox" role="dialog" aria-modal="true"><div class="mmsg">🎧 Audio vẫn đang chạy như thi thật.<small>Bấm để nghe tiếp ngay.</small></div><div class="mbtns"><button class="btn" type="button">▶ Nghe tiếp</button></div></div>';
+    $('button', askBox).onclick = () => { const b = askBox; askBox = null; b.remove(); if (au.readyState >= 1) au.play().catch(() => {}); catchUp(); };
+    document.body.appendChild(askBox); $('button', askBox).focus();
+  }
   function startListening() {
+    if (strict()) S.au.at = Date.now();
     S.started = true; if (!S.startedAt) S.startedAt = Date.now(); save();
     showPart(S.au.i || 0, true); renderNav(); loadPart(S.au.i || 0, S.au.t || 0, true);
   }
   function onTime() {
     if (stopAt != null && au.currentTime >= stopAt) { au.pause(); stopAt = null; }
-    if (MODE === 'full' && S.phase === 'work') { S.au = { i: auPart, t: au.currentTime }; if (Date.now() - lastSave > 3000) { lastSave = Date.now(); save(); } }
+    if (MODE === 'full' && S.phase === 'work' && !catching && !askBox) { S.au = { i: auPart, t: au.currentTime, at: Date.now() }; if (Date.now() - lastSave > 3000) { lastSave = Date.now(); save(); } }
     if (marked() && auPart === cur) { const T = secPart(cur).T, t = au.currentTime; let k = -1; T.forEach((x, j) => { if (x != null && x <= t + 0.05) k = j; });
       $$('#tr .part:not([hidden]) .ln').forEach(l => l.classList.toggle('now', +l.dataset.i === k && !au.paused)); }
     updProgress();
   }
   function onEnded() {
     if (MODE === 'full' && S.phase === 'work' && auPart < PARTS.length - 1) {
-      const nx = auPart + 1; S.au = { i: nx, t: 0 }; save(); watchPartEnd(nx - 1);
+      const nx = auPart + 1; S.au = { i: nx, t: 0, at: Date.now() }; save(); watchPartEnd(nx - 1);
       showPart(nx, true); renderNav(); loadPart(nx, 0, true); toast(`Part ${PARTS[nx].n}`, 1800);
-    } else if (MODE === 'full' && S.phase === 'work') { S.au = { i: auPart, t: au.duration || 0 }; save(); if (coaching()) watchPartEnd(auPart); else toast('🎧 The recording has finished. Check your answers, then Submit.', 6000); }
+    } else if (MODE === 'full' && S.phase === 'work') { S.au = { i: auPart, t: au.duration || 0, at: Date.now() }; if (strict() && !S.auEnd) { S.auEnd = Date.now(); tick(); } save(); if (strict()) toast('🎧 The recording has finished. You have 2 minutes to check your answers.', 5000); else if (coaching()) watchPartEnd(auPart); else toast('🎧 The recording has finished. Check your answers, then Submit.', 6000); }
     else if (S.phase === 'work') watchPartEnd(auPart);
     renderPlayer();
   }
@@ -698,6 +748,7 @@
     if (SK !== 'L') return;
     const free = freeAudio(), waiting = MODE === 'full' && S.phase === 'work' && !S.started;
     $('#pp').textContent = !au.paused ? '⏸' : '▶';
+    const lock = strict() && !!S.started; $('#pp').disabled = lock; $('#pp').title = lock ? 'You cannot pause in a real exam' : ''; if (lock) $('#pp').textContent = '🎧';
     $('#pr').disabled = !free; $('#bk').hidden = !free;
     const h = $('#hint');
     if (waiting) { h.hidden = false; h.textContent = `Press ▶ to start the Part ${PARTS[S.au.i || 0].n} audio`; }

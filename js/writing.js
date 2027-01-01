@@ -102,17 +102,17 @@
     else if (quiet === 150) nudge(S.cur ? 'w2' : 'w1');
   }
   COACH.focusBtn(() => { if (S.phase === 'work') ta.focus(); });
-  let picking = false;
+  let picking = false, ready = false;
   async function pickMode() {
     if (picking || view === 'mark') return; // đang xem bài chấm: chưa hỏi chế độ
     COACH.bar(S.phase === 'work' && S.md === 'coach', S.off);
     if (S.phase !== 'work' || S.md) return;
     if (T.mock && !S.startedAt) { // mock trên lớp: không nhắc, đồng hồ chạy ngay khi bấm Start (tính cả lúc lập dàn ý)
       picking = true; document.body.classList.add('premock');
-      modal(`<b>${esc(T.name)}</b><small>Task 1 + Task 2 · 60 minutes.<br>The clock starts when you press Start.</small>`, [['Start', 'green', () => { picking = false; S.md = 'real'; S.startedAt = Date.now(); save(); document.body.classList.remove('premock'); render(); if (innerWidth > 820) ta.focus(); }]]); return;
+      modal(`<b>${esc(T.name)}</b><small>Task 1 + Task 2 · 60 minutes.<br>The clock starts when you press Start. You cannot stop it.<br>When the time is up, your writing is submitted automatically.</small>`, [['Start', 'green', () => { picking = false; goStrict(); document.body.classList.remove('premock'); render(); if (innerWidth > 820) ta.focus(); }]]); return;
     }
     if (S.startedAt) { S.md = 'real'; save(); return; }
-    picking = true; S.md = HW ? 'coach' : await COACH.choose(); picking = false; save(); COACH.bar(S.md === 'coach'); COACH.tour([[COACH.HI[S.md], 'hi']].concat(S.md === 'coach' ? [[COACH.line('focus'), 'focus', COACH.FOCUS]] : [])); if (!HW || innerWidth > 820) ta.focus(); // điện thoại: thấy đề trước
+    picking = true; S.md = HW ? 'coach' : await COACH.choose('W'); picking = false; if (S.md === 'real') goStrict(); save(); COACH.bar(S.md === 'coach'); COACH.tour([[COACH.HI[S.md], 'hi']].concat(S.md === 'coach' ? [[COACH.line('focus'), 'focus', COACH.FOCUS]] : [])); if (!HW || innerWidth > 820) ta.focus(); // điện thoại: thấy đề trước
   }
   ta.addEventListener('input', () => {
     if (S.phase === 'done') return;
@@ -123,12 +123,27 @@
   });
   ta.addEventListener('paste', e => { e.preventDefault(); toast('Please type your answer yourself – pasting is turned off.'); });
 
-  /* ---------- timer (relaxed: only warns) */
+  /* ---------- timer: có cô hỗ trợ / bài về nhà = chỉ nhắc. Thi thật (S.st, cô 1/1/2027) = đồng hồ thật từ lúc bấm Bắt đầu, đóng trang vẫn chạy, hết giờ tự nộp */
+  const strict = () => !!S.st && S.phase === 'work' && LIMIT !== Infinity;
+  function goStrict() { S.md = 'real'; S.st = 1; S.startedAt = Date.now(); save(); clock(); }
+  function strictTick() {
+    S.el = Math.max(0, Math.floor(Math.min((Date.now() - S.startedAt) / 1000, LIMIT))); clock(); if (!document.hidden) coachTick(); if (++tk % 5 === 0) { S.t[S.cur] = ta.value; save(); }
+    if (LIMIT - S.el <= 300 && !S.w5) { S.w5 = 1; if (S.el < LIMIT - 5) toast('⏰ 5 minutes left. Your writing will be submitted automatically.'); }
+    if (S.el < LIMIT) return;
+    document.querySelectorAll('.modal').forEach(m => m.remove()); S.t[S.cur] = ta.value;
+    if (!need().some(i => words(S.t[i]))) { // chưa viết chữ nào: không nộp bài trắng, trả về như chưa làm
+      S = Object.assign(S, { el: 0, startedAt: null, st: 0, md: '', w5: 0, leaves: 0, tt: [0, 0] }); save(); render(); modal('⏰ <b>Hết giờ.</b><small>Em chưa viết gì nên bài không được nộp.</small>', [['OK', 'green', pickMode]]); return; }
+    S.auto = 1; doSubmit(); modal('⏰ <b>Hết giờ.</b><small>Bài của em đã được nộp tự động.</small>', [['OK', 'green', null]]);
+  }
+  let tk = 0;
+  window.addEventListener('beforeunload', e => { if (strict() && S.startedAt) { S.t[S.cur] = ta.value; save(); e.preventDefault(); e.returnValue = ''; } });
   function clock() {
-    const c = $('#timer'); c.textContent = '🕓 ' + hms(S.el) + (S.el > LIMIT ? ` (+${hms(S.el - LIMIT).slice(3)})` : '');
+    const c = $('#timer'); if (strict()) { c.textContent = `🕓 ${hms(S.el)} / ${hms(LIMIT)}`; c.classList.toggle('late', LIMIT - S.el <= 300); return; }
+    c.textContent = '🕓 ' + hms(S.el) + (S.el > LIMIT ? ` (+${hms(S.el - LIMIT).slice(3)})` : '');
     c.classList.toggle('late', S.el > LIMIT);
   }
   setInterval(() => {
+    if (strict()) { if (S.startedAt && ready) strictTick(); return; }
     if (S.phase !== 'work' || document.hidden || !S.startedAt) return;
     S.el++; clock(); coachTick();
     if (S.el % 10 === 0) save();
@@ -167,6 +182,7 @@
       [['Chưa, viết tiếp', 'ghost', null], ['Nộp bài', 'green', doSubmit]]);
   };
   function doSubmit() {
+    if (S.phase !== 'work') return;
     S.t[S.cur] = ta.value; S.phase = 'done'; S.at = Date.now(); save(); COACH.bar(false); if (T.x) show(S.cur); render(); send(); sendLive();
   }
   /* bài vừa nộp → máy cô để chấm ngay (cô 1/1/2027, js/live.js). Chạy riêng với mail; hỏng thì lần mở trang sau gửi lại. Bài nộp trước ngày này không gửi */
@@ -184,7 +200,7 @@
   }
   function restart(keep) {
     const past = (S.past || []).concat([{ t: S.t.slice(), at: S.at, el: S.el }]).slice(-3);
-    S = { t: keep ? S.t.slice() : ['', ''], el: 0, startedAt: null, phase: 'work', cur: TK[0], leaves: 0, at: null, sent: false, warned: false, redo: (S.redo || 0) + 1, past };
+    S = { t: keep ? S.t.slice() : ['', ''], el: 0, startedAt: null, phase: 'work', cur: TK[0], leaves: 0, at: null, sent: false, warned: false, tt: [0, 0], redo: (S.redo || 0) + 1, past };
     away = false; sendState = ''; sendUi(); save(); show(need().length ? need()[0] : TK[0]); render(); if (view === 'write') ta.focus(); pickMode();
   }
   function viewPast() {
@@ -198,7 +214,7 @@
   }
   function payload() {
     const m = (MT.YA() && MT.YA().me()) || {}, n = [0, 1].map(i => words(S.t[i]));
-    const tl = hms(S.el) + (LIMIT === Infinity ? ' (không giới hạn giờ)' : S.el > LIMIT ? ` (giới hạn ${LM} phút → QUÁ GIỜ ${Math.ceil((S.el - LIMIT) / 60)} phút)` : ` (giới hạn ${LM} phút – trong giờ)`) + (HW ? `\nChecklist: ${(S.ck || []).length}/${T.chk.length} mục em đã tự tích` : `\nTask 1: ${hms((S.tt || [0])[0])} · Task 2: ${hms((S.tt || [0, 0])[1])}`) + `\nChế độ: ${COACH.MODES[S.md] || COACH.MODES.real}` + (S.md === 'coach' ? `\nLời nhắc: ${(S.nd || []).filter(x => !x[3]).map(x => `${COACH.NAMES[x[0]] || x[0]} (phút ${Math.floor(x[1] / 60)})`).join(', ') || 'không có'}${S.off ? ' · em đã tắt nhắc' : ''}` : '');
+    const tl = hms(S.el) + (LIMIT === Infinity ? ' (không giới hạn giờ)' : S.el > LIMIT ? ` (giới hạn ${LM} phút → QUÁ GIỜ ${Math.ceil((S.el - LIMIT) / 60)} phút)` : ` (giới hạn ${LM} phút – trong giờ)`) + (HW ? `\nChecklist: ${(S.ck || []).length}/${T.chk.length} mục em đã tự tích` : `\nTask 1: ${hms((S.tt || [0])[0])} · Task 2: ${hms((S.tt || [0, 0])[1])}`) + `\nChế độ: ${COACH.MODES[S.md] || COACH.MODES.real}${S.st ? ' · không dừng được, ' + (S.auto ? 'HẾT GIỜ web tự nộp' : 'em tự nộp') : ''}` + (S.md === 'coach' ? `\nLời nhắc: ${(S.nd || []).filter(x => !x[3]).map(x => `${COACH.NAMES[x[0]] || x[0]} (phút ${Math.floor(x[1] / 60)})`).join(', ') || 'không có'}${S.off ? ' · em đã tắt nhắc' : ''}` : '');
     const secs = ['Task 1', 'Task 2'], TK = need();
     return {
       app: 'btvn', mailNow: true, unit: 'IELTS Mock', title: `${HW ? `IELTS Writing – BTVN ${T.name} – ${T.kind}` : `${T.mock ? `MOCK TEST Writing ${T.mock} (trên lớp)` : T.wk ? `IELTS Writing – Tuần ${T.wk}` : `IELTS Mock – Writing ${T.date}`} – ${need().length > 1 ? 'Task 1 + Task 2' : `Task ${need()[0] + 1}`}`}${S.redo ? ` – LÀM LẠI lần ${S.redo + 1}` : ''}`, name: m.name || '', cls: m.cls || '', redo: S.redo || 0,
@@ -249,7 +265,7 @@
     const YA = MT.YA(); if (YA && !YA.me()) await YA.require(MT.YA_OPTS);
     if (T.mock) { await MOCKW.load(); if (!MOCKW.open(T.mock) && !S.startedAt) { const d = MOCKW.dm(T.mock); $('.ebar').hidden = $('#wtabs').hidden = true; $('.warea').innerHTML = `<div class="wlock"><b>${esc(T.name)}</b><p>You will do this test in class${d ? ' on ' + d : ''}.</p><a class="btn green" href="./">All tests</a></div>`; return; } }
     await CHAM.load(); if (!HW && need().length === 1) { LIMIT = need()[0] ? 2400 : 1200; LM = LIMIT / 60; }
-    show(HW ? T.only : +P.get('k') === 1 ? 0 : +P.get('k') === 2 && (S.phase === 'work' || MK(1)) ? 1 : S.cur || 0); render();
+    show(HW ? T.only : +P.get('k') === 1 ? 0 : +P.get('k') === 2 && (S.phase === 'work' || MK(1)) ? 1 : S.cur || 0); render(); ready = true;
     if (S.phase === 'done' && !S.sent) send();
     pickMode();
     if (P.has('again') && S.phase === 'done' && S.sent) again();
