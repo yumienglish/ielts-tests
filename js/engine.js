@@ -111,7 +111,7 @@
       if (b.img) h += `<img class="mapimg" src="${b.img}" alt="">`;
       if (flowing(b)) h += `<div class="flow"><p>${b.items.map(([n, t]) => `<span class="qsp" data-q="${n}">${t.replace(/_{3,}/, `<span class="gw dz mini" data-q="${n}" data-b="${id}">${qn(n)}<span class="dzv"></span></span>`)}</span>`).join(' ')}</p></div>`;
       else h += b.items.map(([n, t]) => `<div class="qm ql" data-q="${n}"><span class="mt">${t}</span><span class="dz" data-q="${n}" data-b="${id}">${qn(n)}<span class="dzv">Drop answer here</span></span></div>`).join('');
-      h += `<div class="pool" data-b="${id}"><div class="ph">Drag an option into a blank, or click an option and then a blank.</div>${b.boxHead ? `<div class="bxh">${b.boxHead}</div>` : ''}<div class="cards">${cardsOf(b).map(([v, t]) => `<span class="card" draggable="true" data-v="${v}" data-b="${id}">${t}</span>`).join('')}</div></div>`;
+      h += `<div class="pool" data-b="${id}"><div class="ph">Drag an option into a blank, or click an option and then a blank.</div>${b.boxHead ? `<div class="bxh">${b.boxHead}</div>` : ''}<div class="cards">${cardsOf(b).map(([v, t]) => `<span class="card" data-v="${v}" data-b="${id}">${t}</span>`).join('')}</div></div>`;
     }
     return `<div class="blk">${h}</div>`;
   }
@@ -225,16 +225,45 @@
     // drag & drop / click-click matching
     qs.addEventListener('click', e => {
       const c = e.target.closest('.card'), dz = e.target.closest('.dz');
+      if (c && cardSel(c)) return; // vừa bôi chữ trong thẻ để tô, không phải bấm chọn
       if (c && !marked()) { const same = pick && pick.v === c.dataset.v && pick.b === c.dataset.b; $$('.card.pick').forEach(x => x.classList.remove('pick')); pick = same ? null : { v: c.dataset.v, b: c.dataset.b }; if (pick) c.classList.add('pick'); return; }
       if (dz) { const n = +dz.dataset.q; curQ = n; renderNavCur(); if (!editable(n)) return;
         if (pick && pick.b === dz.dataset.b) { setAns(n, pick.v); watchCommit(n, pick.v); pick = null; $$('.card.pick').forEach(x => x.classList.remove('pick')); }
         else if (S.ans[n]) setAns(n, ''); }
     });
-    qs.addEventListener('dragstart', e => { const c = e.target.closest && e.target.closest('.card'); if (!c || marked()) return; e.dataTransfer.setData('text/plain', c.dataset.b + '|' + c.dataset.v); e.dataTransfer.effectAllowed = 'copy'; });
-    qs.addEventListener('dragover', e => { const dz = e.target.closest && e.target.closest('.dz'); if (dz && editable(+dz.dataset.q)) { e.preventDefault(); dz.classList.add('over'); } });
-    qs.addEventListener('dragleave', e => { const dz = e.target.closest && e.target.closest('.dz'); if (dz) dz.classList.remove('over'); });
-    qs.addEventListener('drop', e => { const dz = e.target.closest && e.target.closest('.dz'); if (!dz) return; e.preventDefault(); dz.classList.remove('over');
-      const [b, v] = (e.dataTransfer.getData('text/plain') || '').split('|'); if (b === dz.dataset.b && v) { setAns(+dz.dataset.q, v); watchCommit(+dz.dataset.q, v); } });
+    bindCards(qs);
+  }
+  /* Thẻ matching (cô 2/1/2027, Nga + Linh báo không tô được): kéo TRONG thẻ = bôi chữ để tô · kéo RA NGOÀI thẻ = mang thẻ đi thả · bấm = chọn thẻ.
+     Kéo ra ngoài mà không trúng ô nào = em bôi chữ lố tay → trả lại phần bôi, tới hết thẻ. */
+  const cardSel = c => { const s = getSelection(); return !!s.rangeCount && !s.isCollapsed && !!String(s).trim() && c.contains(s.anchorNode) && c.contains(s.focusNode); };
+  function bindCards(qs) {
+    qs.addEventListener('dragstart', e => { const t = e.target.nodeType === 1 ? e.target : e.target.parentNode; if (t && t.closest('.card')) e.preventDefault(); }); // không kéo chữ đang bôi
+    qs.addEventListener('pointerdown', e => {
+      const c = e.target.closest('.card'); if (!c || e.button || e.pointerType === 'touch' || marked()) return; // ngón tay: chạm thẻ rồi chạm ô; giữ lâu = bôi chữ
+      const box = c.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY; let ghost = null, over = null, from = null, last = e, roll = 0;
+      const at = () => { const t = document.elementFromPoint(last.clientX, last.clientY), dz = t && t.closest('#qs .dz'); return dz && dz.dataset.b === c.dataset.b && editable(+dz.dataset.q) ? dz : null; };
+      const light = z => { if (z === over) return; if (over) over.classList.toggle('over', false); over = z; if (z) z.classList.add('over'); };
+      const draw = () => { ghost.style.transform = `translate(${last.clientX - x0 + box.left}px,${last.clientY - y0 + box.top}px)`; light(at()); };
+      const scroll = () => { const r = qs.getBoundingClientRect(), y = last.clientY, d = y < r.top + 50 ? -9 : y > r.bottom - 50 ? 9 : 0; if (d) { qs.scrollTop += d; draw(); } roll = requestAnimationFrame(scroll); };
+      const end = drop => {
+        document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', stop); cancelAnimationFrame(roll);
+        if (!ghost) return;
+        document.body.removeChild(ghost); document.body.classList.toggle('cdrag', false); const dz = drop ? at() : null; light(null);
+        if (dz) { const n = +dz.dataset.q; setAns(n, c.dataset.v); watchCommit(n, c.dataset.v); pick = null; $$('.card.pick').forEach(x => x.classList.toggle('pick', false)); return; }
+        if (drop && from && from[0].isConnected) { const fwd = last.clientY > box.bottom || (last.clientY >= box.top && last.clientX > box.left + box.width / 2); getSelection().setBaseAndExtent(from[0], from[1], c, fwd ? c.childNodes.length : 0); }
+      };
+      const move = ev => {
+        last = ev; if (!ev.buttons) { end(false); return; }
+        if (!ghost) {
+          if (ev.clientX > box.left - 6 && ev.clientX < box.right + 6 && ev.clientY > box.top - 6 && ev.clientY < box.bottom + 6) return; // còn trong thẻ: đang bôi chữ
+          const s = getSelection(); from = s.rangeCount && c.contains(s.anchorNode) ? [s.anchorNode, s.anchorOffset] : null; s.removeAllRanges();
+          ghost = c.cloneNode(true); ghost.classList.add('cghost'); ghost.style.width = box.width + 'px'; document.body.appendChild(ghost); document.body.classList.add('cdrag'); roll = requestAnimationFrame(scroll);
+        }
+        ev.preventDefault(); draw();
+      };
+      const up = ev => { last = ev; end(true); }, stop = () => end(false);
+      document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', stop);
+    });
   }
   let saveT = null;
   function setAns(n, v) {
@@ -638,7 +667,6 @@
     // matching
     $$('#qs .qm').forEach(q => { const n = +q.dataset.q; if (!INFO[n]) return; const ok = R.ok[n];
       $('.dz', q).insertAdjacentHTML('afterend', ic(ok) + ans(n, R.ans[n] || '', ok)); q.insertAdjacentHTML('afterend', btns(n)); });
-    $$('#qs .card').forEach(c => c.setAttribute('draggable', 'false'));
     $('#main').onclick = onReviewClick;
   }
   function onReviewClick(e) {
@@ -801,9 +829,9 @@
   /* Giữ phần em tô (cô 30/12: sửa lần 2 không được mất): S.hi = {ps0: [[từ, đến, cụm]…]}, đếm theo chữ của đề, bỏ qua ô trả lời.
      Tải lại trang cũng còn; lúc xem đáp án thì thôi (đã có màu giải thích). */
   const HL_SKIP = 'button,.qn,.ans,.card,.dz,.xb,.why,.psec';
-  const hlHosts = () => ['ps', 'qs'].flatMap(id => $$(`#${id} .part`).map(d => [id + d.dataset.p, d]));
+  const hlHosts = () => ['ps', 'qs'].flatMap(id => $$(`#${id} .part`).map(d => [id + d.dataset.p, d])).concat($$('#qs .card').map(c => [`c${c.dataset.b}_${c.dataset.v}`, c])); // thẻ matching lưu riêng: phần em đã tô trước đó không bị lệch
   function hlText(d) {
-    const tw = document.createTreeWalker(d, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentNode.closest(HL_SKIP) ? 2 : 1 }), L = []; let at = 0;
+    const card = d.classList.contains('card'), tw = document.createTreeWalker(d, NodeFilter.SHOW_TEXT, { acceptNode: n => !card && n.parentNode.closest(HL_SKIP) ? 2 : 1 }), L = []; let at = 0;
     while (tw.nextNode()) { const n = tw.currentNode; L.push([n, at]); at += n.nodeValue.length; }
     return L;
   }
@@ -825,7 +853,7 @@
   }
   function wrap(range) {
     const root = range.commonAncestorContainer.nodeType === 1 ? range.commonAncestorContainer : range.commonAncestorContainer.parentNode;
-    const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => range.intersectsNode(n) && n.nodeValue.trim() && !n.parentNode.closest('button,.qn,.ans,.card,.dz,mark.uhl') ? 1 : 2 });
+    const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => range.intersectsNode(n) && n.nodeValue.trim() && !n.parentNode.closest('button,.qn,.ans,.dz,mark.uhl') ? 1 : 2 });
     const nodes = []; while (tw.nextNode()) nodes.push(tw.currentNode);
     if (!nodes.length && range.startContainer.nodeType === 3) nodes.push(range.startContainer);
     const g = String(++hlN); // 1 lần tô = 1 cụm, dù cụm đó nằm trên nhiều thẻ

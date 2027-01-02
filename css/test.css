@@ -99,7 +99,10 @@ body.focus .eh{display:none}
 .pool .ph{font-size:.78rem;font-style:italic;margin-bottom:.45rem;color:#333}
 .pool .bxh{font-weight:700;margin:0 0 .4rem}
 .cards{display:flex;flex-wrap:wrap;gap:.45rem}
-.card{border:1px solid #bbb;background:#fff;border-radius:4px;padding:.25rem .6rem;cursor:grab;font-weight:600;line-height:1.4;user-select:none;-webkit-user-select:none;max-width:100%}
+.card{border:1px solid #bbb;background:#fff;border-radius:4px;padding:.25rem .6rem;cursor:grab;font-weight:600;line-height:1.4;max-width:100%}
+.pool .ph::after{content:" To highlight, select the words inside an option."}body.done .pool .ph::after{content:none}
+.cghost{position:fixed;left:0;top:0;z-index:90;pointer-events:none;border-color:var(--blue);box-shadow:0 6px 18px #0004}
+body.cdrag,body.cdrag *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}
 .card b{font-weight:500;margin-right:.3rem}
 .card.pick{outline:2px solid var(--blue);background:#e8f0fe}
 .card.key{border-color:#4caf50;background:#e3f6e8}
